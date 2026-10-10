@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-content">
+        <div class="badge badge-success mb-4" style="margin-bottom: 1rem; display: inline-block;">Now Live</div>
+        <h1 class="hero-title">Your AI Fitness Coach</h1>
+        <p class="hero-subtitle">PoseFit uses advanced computer vision to analyze your movement, count reps, and provide real-time form feedback. No equipment needed.</p>
+        <div class="hero-cta">
+            <a href="/workout" class="btn btn-primary btn-lg"><i class="fa-solid fa-play"></i> Start Workout</a>
+            <a href="/video_analysis" class="btn btn-secondary btn-lg"><i class="fa-solid fa-video"></i> Analyze Video</a>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-item">
+                <i class="fa-solid fa-dumbbell"></i>
+                <span>15+ Exercises</span>
+            </div>
+            <div class="stat-item">
+                <i class="fa-solid fa-bolt"></i>
+                <span>Real-time Feedback</span>
+            </div>
+            <div class="stat-item">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Track Progress</span>
+            </div>
+        </div>
+    </div>
+    <div class="hero-visual">
+        <div class="glow-circle"></div>
+        <div class="mockup-container">
+            <img src="{{ url_for('static', filename='images/landing_hero_skeleton.svg') }}" alt="Pose Tracking" class="hero-img" onerror="this.src='https://dummyimage.com/600x400/111318/39FF14&text=Pose+Tracking'">
+        </div>
+    </div>
+</section>
+
+<section class="features">
+    <div class="section-header">
+        <h2>How It Works</h2>
+        <p>Professional fitness tracking powered by AI</p>
+    </div>
+    <div class="feature-grid">
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fa-solid fa-camera"></i></div>
+            <h3>1. Stream or Upload</h3>
+            <p>Use your webcam for live tracking or upload a video of your workout.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fa-solid fa-brain"></i></div>
+            <h3>2. AI Analysis</h3>
+            <p>Our pose estimation engine tracks your joint angles and movement patterns.</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon"><i class="fa-solid fa-comment-dots"></i></div>
+            <h3>3. Get Feedback</h3>
+            <p>Receive instant form corrections, rep counting, and a final grade.</p>
+        </div>
+    </div>
+</section>
+
+<section class="exercises-preview">
+    <div class="section-header">
+        <h2>Supported Exercises</h2>
+        <a href="/exercise_library" class="view-all">View Library <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
+    <div class="exercise-tags">
+        <span class="tag">Squat</span>
+        <span class="tag">Push Up</span>
+        <span class="tag">Bicep Curl</span>
+        <span class="tag">Lunge</span>
+        <span class="tag">Plank</span>
+        <span class="tag">Shoulder Press</span>
+    </div>
+</section>
+{% endblock %}

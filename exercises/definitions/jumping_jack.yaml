@@ -1,0 +1,83 @@
+# Jumping Jack Exercise Definition
+name: jumping_jack
+display_name: "Jumping Jack"
+type: repetition
+
+target_muscles:
+  - Full Body
+  - Shoulders
+  - Legs
+equipment: "Bodyweight"
+difficulty: beginner
+default_reps: 20
+default_sets: 3
+description: "Classic full body cardio movement"
+
+angles:
+  left_arm:
+    points: [left_elbow, left_shoulder, left_hip]
+    description: "Sol kol açısı"
+  right_arm:
+    points: [right_elbow, right_shoulder, right_hip]
+    description: "Sağ kol açısı"
+  primary:
+    points: [left_elbow, left_shoulder, left_hip]
+    description: "Ana kol açısı"
+
+state_order:
+  - open
+  - opening
+  - closed
+
+states:
+  closed:
+    condition: "max(left_arm, right_arm) < 35"
+    description: "Kollar yanda"
+  
+  opening:
+    condition: "max(left_arm, right_arm) >= 35 and max(left_arm, right_arm) < 130"
+    description: "Açılma"
+  
+  open:
+    condition: "max(left_arm, right_arm) >= 130"
+    description: "Kollar yukarıda"
+
+counter:
+  trigger_state: open
+  from_state: opening
+
+min_rep_duration: 0.3
+
+feedback:
+  arms_low:
+    condition: "max(left_arm, right_arm) < 125"
+    message: "Reach arms fully overhead"
+    severity: info
+
+visualization:
+  lines:
+    - points: [left_shoulder, left_elbow]
+      color: [0, 255, 255]
+      thickness: 4
+    - points: [left_elbow, left_wrist]
+      color: [0, 255, 255]
+      thickness: 4
+    - points: [right_shoulder, right_elbow]
+      color: [0, 255, 255]
+      thickness: 4
+    - points: [right_elbow, right_wrist]
+      color: [0, 255, 255]
+      thickness: 4
+    - points: [left_hip, left_knee]
+      color: [255, 255, 0]
+      thickness: 3
+    - points: [right_hip, right_knee]
+      color: [255, 255, 0]
+      thickness: 3
+    - points: [left_knee, left_ankle]
+      color: [255, 255, 0]
+      thickness: 3
+    - points: [right_knee, right_ankle]
+      color: [255, 255, 0]
+      thickness: 3
+

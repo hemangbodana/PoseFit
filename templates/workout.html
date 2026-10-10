@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workout.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="workout-dashboard">
+    <div class="workout-header">
+        <h1>Live AI Trainer</h1>
+        <div class="exercise-selector">
+            <select id="exercise-select" class="form-control">
+                <option value="">Loading exercises...</option>
+            </select>
+            <button id="start-btn" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start</button>
+            <button id="stop-btn" class="btn btn-secondary" disabled><i class="fa-solid fa-stop"></i> Stop</button>
+        </div>
+    </div>
+
+    <div class="workout-main">
+        <div class="camera-section card">
+            <div class="camera-wrapper">
+                <div id="video-placeholder" class="video-placeholder">
+                    <i class="fa-solid fa-video fa-3x" style="color: var(--text-secondary); margin-bottom: 1rem;"></i>
+                    <p>Click "Start Camera" to begin tracking</p>
+                    <button id="start-camera-btn" class="btn btn-outline" style="margin-top: 1rem;">Start Camera</button>
+                </div>
+                <img id="video" src="" alt="Live Pose Feed" style="display: none; width: 100%; border-radius: 8px;">
+            </div>
+            <div class="ai-coach-feedback" id="feedback-panel">
+                <i class="fa-solid fa-robot"></i> <span id="feedback-text">Ready. Select an exercise and start.</span>
+            </div>
+        </div>
+
+        <div class="stats-section">
+            <div class="stat-card">
+                <div class="stat-title">Current Exercise</div>
+                <div class="stat-value text-highlight" id="current-exercise">None</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-title">Repetitions</div>
+                <div class="stat-value rep-count" id="current-reps">0</div>
+                <div class="stat-sub">Target: <span id="target-reps-display">10</span></div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-title">Form Score</div>
+                <div class="stat-value form-score" id="form-score">--</div>
+                <div class="stat-sub">Grade: <span id="form-grade">--</span></div>
+            </div>
+
+            <div class="card config-card">
+                <h3>Workout Settings</h3>
+                <div class="form-group">
+                    <label class="form-label" for="reps">Target Reps:</label>
+                    <input type="number" id="reps" class="form-control" value="10" min="1" max="50">
+                </div>
+                <div class="form-group" style="display: none;">
+                    <label class="form-label" for="sets">Sets:</label>
+                    <input type="number" id="sets" class="form-control" value="1" min="1" max="10">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+{% endblock %}

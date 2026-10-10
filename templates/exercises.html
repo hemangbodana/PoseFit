@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+.lib-header { text-align: center; margin-bottom: 3rem; }
+.lib-categories { display: flex; justify-content: center; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
+.lib-cat-btn { background: var(--surface-color); border: 1px solid var(--border-color); padding: 0.5rem 1.5rem; border-radius: 30px; cursor: pointer; color: var(--text-primary); transition: all 0.3s; }
+.lib-cat-btn.active, .lib-cat-btn:hover { background: rgba(57, 255, 20, 0.1); border-color: var(--primary-color); color: var(--primary-color); }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+.ex-card { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; transition: transform 0.3s; }
+.ex-card:hover { transform: translateY(-5px); border-color: var(--primary-color); }
+.ex-cat { font-size: 0.8rem; color: var(--primary-color); text-transform: uppercase; margin-bottom: 0.5rem; display: block; }
+.ex-title { font-size: 1.2rem; margin-bottom: 1rem; }
+.ex-desc { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem; min-height: 40px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="lib-header">
+    <h1>Exercise Library</h1>
+    <p>Discover AI-tracked exercises for your workout</p>
+</div>
+
+<div class="lib-categories">
+    <button class="lib-cat-btn active" data-cat="all">All Exercises</button>
+    <button class="lib-cat-btn" data-cat="upper">Upper Body</button>
+    <button class="lib-cat-btn" data-cat="lower">Lower Body</button>
+    <button class="lib-cat-btn" data-cat="cardio">Core / Full Body</button>
+</div>
+
+<div class="lib-grid" id="library-grid">
+    <div class="text-center" style="grid-column: 1/-1;"><i class="fa-solid fa-spinner fa-spin"></i> Loading...</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    fetch('/exercises')
+        .then(response => response.json())
+        .then(data => {
+            const grid = document.getElementById('library-grid');
+            grid.innerHTML = '';
+            
+            const exercisesList = data.exercises || [];
+            const info = data.info || {};
+            
+            // Hardcoded categories for demo formatting
+            const categories = {
+                'squat': 'lower', 'lunge': 'lower', 'side_lunge': 'lower', 'glute_bridge': 'lower', 'calf_raise': 'lower', 'deadlift': 'lower',
+                'push_up': 'upper', 'bicep_curl': 'upper', 'hammer_curl': 'upper', 'tricep_dip': 'upper', 'shoulder_press': 'upper', 'lateral_raise': 'upper',
+                'plank': 'cardio', 'jumping_jack': 'cardio', 'high_knees': 'cardio', 'mountain_climber': 'cardio', 'wall_sit': 'lower', 'leg_raise': 'cardio'
+            };
+            
+            if (exercisesList.length === 0) {
+                grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1;">No exercises found.</div>';
+                return;
+            }
+            
+            exercisesList.forEach(exId => {
+                const ex = info[exId] || {};
+                const typeName = ex.name || exId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                const cat = categories[exId] || 'cardio';
+                const catName = cat === 'upper' ? 'Upper Body' : cat === 'lower' ? 'Lower Body' : 'Core / Full Body';
+                
+                const html = `
+                    <div class="ex-card" data-cat="${cat}">
+                        <span class="ex-cat">${catName}</span>
+                        <h3 class="ex-title">${typeName}</h3>
+                        <p class="ex-desc">${ex.description || 'AI tracked exercise'}</p>
+                        <a href="/workout?exercise=${exId}" class="btn btn-outline" style="width: 100%; text-align: center;">Start Workout</a>
+                    </div>
+                `;
+                grid.innerHTML += html;
+            });
+            
+            document.querySelectorAll('.lib-cat-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.lib-cat-btn').forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    const selected = e.target.getAttribute('data-cat');
+                    
+                    document.querySelectorAll('.ex-card').forEach(card => {
+                        if(selected === 'all' || card.getAttribute('data-cat') === selected) {
+                            card.style.display = 'block';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    });
+                });
+            });
+        })
+        .catch(error => {
+            console.error('Error fetching exercises:', error);
+            const grid = document.getElementById('library-grid');
+            grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1; color: var(--error-color);">Error loading exercises. Please ensure the server is running.</div>';
+        });
+});
+</script>
+{% endblock %}

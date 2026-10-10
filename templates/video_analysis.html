@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/video_analysis.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="analysis-header">
+    <h1>Analyze Your Workout</h1>
+    <p>Upload a video of your exercise for AI-powered form tracking and rep counting.</p>
+</div>
+
+<div class="analysis-grid">
+    <div class="card upload-card">
+        <form id="upload-form" enctype="multipart/form-data">
+            <div class="upload-area" id="drop-zone">
+                <i class="fa-solid fa-cloud-arrow-up fa-3x" style="color: var(--primary-color); margin-bottom: 1rem;"></i>
+                <h3>Drag & Drop Video Here</h3>
+                <p>or</p>
+                <label for="video-upload" class="btn btn-outline" style="cursor: pointer; margin-top: 0.5rem;">
+                    Browse Files
+                </label>
+                <input type="file" id="video-upload" name="video" accept="video/mp4,video/avi,video/mov,video/webm" style="display: none;">
+                <p class="file-name mt-2" id="file-name" style="margin-top: 1rem; color: var(--text-secondary);"></p>
+            </div>
+            
+            <div class="form-group mt-4" style="margin-top: 1.5rem;">
+                <label class="form-label" for="exercise-type">Exercise Type</label>
+                <select id="exercise-type" name="exercise_type" class="form-control" required>
+                    <option value="">Select an exercise...</option>
+                </select>
+            </div>
+            
+            <button type="submit" id="analyze-btn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;" disabled>
+                Analyze Video
+            </button>
+        </form>
+
+        <div id="progress-container" class="progress-container hidden" style="display: none; margin-top: 1.5rem;">
+            <div class="progress-header">
+                <span id="progress-status">Uploading...</span>
+                <span id="progress-text">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="progress-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card result-card" id="result-container" style="display: none;">
+        <h3>Analysis Results</h3>
+        
+        <div class="video-preview-container">
+            <video id="result-video" controls class="result-video" style="width: 100%; border-radius: 8px; margin-bottom: 1rem;">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+        
+        <div class="results-grid">
+            <div class="result-item">
+                <span class="result-label">Exercise</span>
+                <span class="result-value" id="res-exercise">--</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Reps</span>
+                <span class="result-value text-highlight" id="res-reps">0</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Form Score</span>
+                <span class="result-value" id="res-score">--</span>
+            </div>
+            <div class="result-item">
+                <span class="result-label">Grade</span>
+                <span class="result-value" id="res-grade">--</span>
+            </div>
+        </div>
+
+        <div class="ai-feedback mt-3" style="margin-top: 1rem; padding: 1rem; background: rgba(57, 255, 20, 0.1); border-radius: 8px; border: 1px solid var(--primary-color);">
+            <i class="fa-solid fa-comment-dots" style="color: var(--primary-color);"></i>
+            <span id="res-feedback" style="margin-left: 0.5rem;">Waiting for analysis...</span>
+        </div>
+
+        <div class="action-buttons" style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+            <a id="download-btn" href="#" class="btn btn-outline" download><i class="fa-solid fa-download"></i> Download</a>
+            <button id="reset-btn" class="btn btn-secondary">Analyze Another</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/video_analysis.js') }}"></script>
+{% endblock %}
