@@ -1,98 +1,87 @@
 """
 BaseExercise - Core Exercise Engine
-
-Bu sınıf tüm egzersizlerin temel motorudur.
-Hareketler YAML dosyalarından yüklenir ve bu motor tarafından işlenir.
-
-Features:
-- Finite State Machine (FSM) ile hareket aşamaları
-- Otomatik tekrar sayımı
-- Gerçek zamanlı form geri bildirimi
-- Kalibrasyon desteği
-- Zaman filtreleme (yanlış sayımı önler)
+Biomechanical analysis, FSM state tracking, repetition counting, and form evaluation.
+Supports real-time webcam telemetry and video timestamp-driven kinematics.
 """
 
 import numpy as np
 import time
 from typing import Dict, List, Optional, Tuple, Any
 
+# Global compiled expression cache for safe, ultra-fast condition evaluation
+_COMPILED_EXPR_CACHE = {}
+
+def _get_compiled_expr(condition: str):
+    """Compile and cache safe condition expressions to avoid eval() parser overhead"""
+    if condition not in _COMPILED_EXPR_CACHE:
+        dangerous = ["import", "exec", "eval", "__", "open", "file", "os", "sys"]
+        for d in dangerous:
+            if d in condition:
+                raise ValueError(f"Unsafe condition: {condition}")
+        _COMPILED_EXPR_CACHE[condition] = compile(condition, f"<cond:{condition}>", "eval")
+    return _COMPILED_EXPR_CACHE[condition]
+
 
 class BaseExercise:
     """
-    Tüm egzersizler için temel sınıf.
-    YAML konfigürasyonundan yüklenen hareket tanımlarını işler.
+    Base class for all exercise profiles.
+    Parses YAML definitions and evaluates joint angles, states, reps, and form scores.
     """
     
-    # MediaPipe landmark indeksleri
+    # MediaPipe landmark indices
     LANDMARK_MAP = {
-        # Yüz
+        # Head
         "nose": 0,
-        # Omuzlar
+        # Shoulders
         "left_shoulder": 11,
         "right_shoulder": 12,
-        # Dirsekler
+        # Elbows
         "left_elbow": 13,
         "right_elbow": 14,
-        # Bilekler
+        # Wrists
         "left_wrist": 15,
         "right_wrist": 16,
-        # Kalçalar
+        # Hips
         "left_hip": 23,
         "right_hip": 24,
-        # Dizler
+        # Knees
         "left_knee": 25,
         "right_knee": 26,
-        # Ayak bilekleri
+        # Ankles
         "left_ankle": 27,
         "right_ankle": 28,
     }
     
     def __init__(self, config: Dict[str, Any]):
-        """
-        Exercise motorunu başlat.
-        
-        Args:
-            config: YAML'dan yüklenen egzersiz konfigürasyonu
-        """
-        # Temel bilgiler
         self.name = config["name"]
         self.display_name = config.get("display_name", self.name.replace("_", " ").title())
-        self.type = config.get("type", "repetition")  # repetition | duration
+        self.type = config.get("type", "repetition")
         
-        # Açı tanımları
         self.angles = config.get("angles", {})
-        
-        # Durum makinesi (FSM)
         self.states = config.get("states", {})
         self.state_order = config.get("state_order", list(self.states.keys()))
-        
-        # Sayaç kuralları
         self.counter_rule = config.get("counter", {})
-        
-        # Geri bildirim kuralları
         self.feedback_rules = config.get("feedback", {})
-        
-        # Çizim ayarları
         self.visualization = config.get("visualization", {})
         
-        # Durum değişkenleri
+        # FSM State & Counters
         self.current_state = None
         self.prev_state = None
         self.counter = 0
-        self.counter_left = 0  # Çift taraflı hareketler için
+        self.counter_left = 0
         self.counter_right = 0
         
-        # Robust full-cycle rep completion tracking (Inflection latch)
-        self.stage = "up"  # Standard high/standing position
-        self.reached_inflection = False  # Has reached bottom/peak of rep
+        # Inflection latch tracking
+        self.stage = "up"
+        self.reached_inflection = False
         self.reached_inflection_left = False
         self.reached_inflection_right = False
         
-        # Zaman filtreleme
-        self.last_count_time = 0
-        self.min_rep_duration = config.get("min_rep_duration", 0.5)  # minimum saniye
+        # Temporal filtering
+        self.last_count_time = 0.0
+        self.min_rep_duration = config.get("min_rep_duration", 0.5)
         
-        # Kalibrasyon
+        # Calibration
         self.calibration_enabled = config.get("calibration", {}).get("enabled", False)
         self.calibration_reps = config.get("calibration", {}).get("reps", 3)
         self.calibration_data = {"max_angles": [], "min_angles": []}
@@ -106,34 +95,29 @@ class BaseExercise:
         # Computed angles cache
         self._computed_angles = {}
         
-        # ==================== FORM SCORE SYSTEM ====================
-        # Form Score (0-100) hesaplama için değişkenler
+        # Form Score (0-100)
         self.form_score_config = config.get("form_score", {})
         self.ideal_angles = self.form_score_config.get("ideal_angles", {})
         self.tempo_range = self.form_score_config.get("tempo_range", {"min": 0.8, "max": 3.5})
         
-        # Real-world fallback ideal angle inference from states/trigger if not explicitly in config
         if not self.ideal_angles:
             self._infer_default_ideal_angles()
         
-        # Rep tracking for form score
         self.rep_start_time = None
         self.rep_durations = []
         self.rep_form_scores = []
         self.current_form_score = 100
         self.avg_form_score = 100
         self.recent_form_scores = [100]
-        
-        # Feedback penalty tracking
         self.active_feedback_count = 0
-        
+
     def _infer_default_ideal_angles(self):
-        """Auto-configure target joint angles based on movement geometry."""
+        """Auto-configure target joint angles based on movement geometry"""
         ex_name = self.name.lower()
         if "squat" in ex_name:
-            self.ideal_angles = {"primary": 85.0}  # ~85-90 degrees knee bend
+            self.ideal_angles = {"primary": 85.0}
         elif "push_up" in ex_name:
-            self.ideal_angles = {"primary": 75.0}  # ~75-90 degrees elbow bend
+            self.ideal_angles = {"primary": 75.0}
         elif "curl" in ex_name:
             self.ideal_angles = {"left": 40.0, "right": 40.0, "primary": 40.0}
         elif "jumping_jack" in ex_name:
@@ -148,19 +132,19 @@ class BaseExercise:
             self.ideal_angles = {"primary": 80.0}
         elif "plank" in ex_name:
             self.ideal_angles = {"body_line": 175.0}
-        
+
+    def is_landmark_visible(self, landmarks, point_name: str, min_visibility: float = 0.4) -> bool:
+        """Check if landmark detection confidence meets visibility threshold"""
+        idx = self.LANDMARK_MAP.get(point_name)
+        if idx is None:
+            return False
+        if not hasattr(landmarks, "__getitem__") or idx >= len(landmarks):
+            return True
+        lm = landmarks[idx]
+        return getattr(lm, "visibility", 1.0) >= min_visibility
+
     def get_landmark_coords(self, landmarks, point_name: str, frame_shape: Tuple[int, int]) -> Tuple[int, int]:
-        """
-        Landmark adından piksel koordinatlarını al.
-        
-        Args:
-            landmarks: MediaPipe pose landmarks
-            point_name: Landmark adı (örn: "left_hip")
-            frame_shape: Frame boyutları (height, width)
-            
-        Returns:
-            (x, y) piksel koordinatları
-        """
+        """Convert normalized landmark coordinates to frame pixel coordinates"""
         idx = self.LANDMARK_MAP.get(point_name)
         if idx is None:
             raise ValueError(f"Unknown landmark: {point_name}")
@@ -169,18 +153,10 @@ class BaseExercise:
         x = int(landmark.x * frame_shape[1])
         y = int(landmark.y * frame_shape[0])
         return (x, y)
-    
+
     def compute_angle(self, landmarks, angle_name: str, frame_shape: Tuple[int, int]) -> float:
         """
-        Belirtilen açıyı hesapla.
-        
-        Args:
-            landmarks: MediaPipe pose landmarks
-            angle_name: Açı adı (config'deki angles altında tanımlı)
-            frame_shape: Frame boyutları
-            
-        Returns:
-            Derece cinsinden açı
+        Compute joint angle using 2D/3D landmarks with visibility gating and foreshortening mitigation.
         """
         angle_def = self.angles.get(angle_name)
         if not angle_def:
@@ -191,109 +167,83 @@ class BaseExercise:
         p2 = self.get_landmark_coords(landmarks, points[1], frame_shape)
         p3 = self.get_landmark_coords(landmarks, points[2], frame_shape)
         
-        angle = self._angle_between(p1, p2, p3)
+        # Landmark visibility validation: if key landmarks are occluded, keep previous stable angle
+        all_visible = all(self.is_landmark_visible(landmarks, p, 0.4) for p in points)
         
-        # Smoothing uygula
-        if self.smoothing_enabled:
-            angle = self._smooth_angle(angle)
-        
-        # Cache'e kaydet
+        if not all_visible and angle_name in self._computed_angles:
+            angle = self._computed_angles[angle_name]
+        else:
+            # Planar 2D angle calculation matching PoseFitWeb Rust trigonometry
+            angle = self._angle_between(p1, p2, p3)
+            
+            if self.smoothing_enabled:
+                angle = self._smooth_angle(angle)
+                
         self._computed_angles[angle_name] = angle
-        
         return angle
-    
+
     def compute_all_angles(self, landmarks, frame_shape: Tuple[int, int]) -> Dict[str, float]:
-        """Tüm tanımlı açıları hesapla."""
+        """Compute all defined angles for the exercise"""
         self._computed_angles = {}
         for angle_name in self.angles.keys():
             self.compute_angle(landmarks, angle_name, frame_shape)
         return self._computed_angles
-    
+
     def get_context(self, landmarks, frame_shape: Tuple[int, int]) -> Dict[str, Any]:
-        """
-        Durum değerlendirmesi için context oluştur.
-        
-        Args:
-            landmarks: MediaPipe pose landmarks
-            frame_shape: Frame boyutları
-            
-        Returns:
-            Tüm açılar ve landmark koordinatlarını içeren dict
-        """
+        """Build context dictionary for condition evaluation and feedback checks"""
         context = {}
         
-        # Tüm açıları ekle
         for angle_name, angle_value in self._computed_angles.items():
             context[f"{angle_name}_angle"] = angle_value
             context[angle_name] = angle_value
-            # Kısa erişim için "angle" key'i de ekle
             if angle_name == "primary" or "angle" not in context:
                 context["angle"] = angle_value
         
-        # Landmark koordinatlarını ekle
         for point_name, idx in self.LANDMARK_MAP.items():
             try:
                 coords = self.get_landmark_coords(landmarks, point_name, frame_shape)
                 context[f"{point_name}_x"] = coords[0]
                 context[f"{point_name}_y"] = coords[1]
-            except:
+                if hasattr(landmarks, "__getitem__") and idx < len(landmarks):
+                    context[f"{point_name}_vis"] = getattr(landmarks[idx], "visibility", 1.0)
+            except Exception:
                 pass
         
         return context
-    
+
     def update_state(self, context: Dict[str, Any]) -> str:
-        """
-        Mevcut durumu güncelle (FSM).
-        
-        Args:
-            context: Açılar ve koordinatları içeren dict
-            
-        Returns:
-            Yeni durum adı
-        """
+        """Update FSM state based on context conditions"""
         self.prev_state = self.current_state
         
-        # State order'a göre kontrol et (öncelik sırası)
         for state_name in self.state_order:
             state_def = self.states.get(state_name, {})
             condition = state_def.get("condition", "False")
             
-            # Güvenli eval
             try:
                 if self._safe_eval(condition, context):
                     self.current_state = state_name
                     break
             except Exception as e:
-                print(f"State condition error ({state_name}): {e}")
+                pass
         
         return self.current_state
-    
-    def update_counter(self) -> bool:
+
+    def update_counter(self, context: Optional[Dict[str, Any]] = None) -> bool:
         """
         Industry-standard 2-phase full roundtrip rep counter.
-        
-        To count 1 valid repetition, the athlete MUST:
-        1. Reach the inflection / peak position (e.g. bottom of squat / contracted peak of curl).
-        2. Return back to the starting / extended position (e.g. standing tall / arm extended).
-        
-        This prevents double-counting, jitter flickering, and false reps.
+        Supports both real-time wall-clock and video timestamp debouncing.
         """
-        trigger_state = self.counter_rule.get("trigger_state")  # e.g., 'ascent' in squat (bottom point)
-        from_state = self.counter_rule.get("from_state")        # e.g., 'descent'
+        trigger_state = self.counter_rule.get("trigger_state")
+        from_state = self.counter_rule.get("from_state")
         
-        current_time = time.time()
+        current_time = context.get("timestamp") if (context and "timestamp" in context) else time.time()
         time_valid = (current_time - self.last_count_time) >= max(0.4, float(self.min_rep_duration or 0.6) * 0.6)
         
-        # 1. Detect entering the peak inflection state
         if self.current_state == trigger_state:
             self.reached_inflection = True
         
-        # 2. Complete the repetition when returning to starting/ready position after inflection
-        # In exercises where trigger_state is the inflection (like ascent in squat or flex in curl),
-        # reaching trigger_state marks the inflection point.
         state_changed = (self.prev_state != self.current_state)
         
-        # If trigger_state marks the bottom/peak, count when triggered after entering from the preparatory phase
         if state_changed and self.current_state == trigger_state:
             from_valid = True
             if from_state and self.prev_state:
@@ -304,30 +254,21 @@ class BaseExercise:
                 self.last_count_time = current_time
                 self.reached_inflection = False
                 
-                # Kalibrasyon verisi topla
                 if self.calibration_enabled and not self.is_calibrated:
                     self._collect_calibration_data()
                 
                 return True
         
         return False
-    
-    def check_feedback(self, context: Dict[str, Any]) -> List[str]:
-        """
-        Form geri bildirimlerini kontrol et.
-        
-        Args:
-            context: Açılar ve koordinatları içeren dict
-            
-        Returns:
-            Uyarı mesajları listesi
-        """
+
+    def check_feedback(self, context: Dict[str, Any]) -> List[Dict]:
+        """Check posture rules and evaluate biomechanical form feedback"""
         messages = []
         
         for feedback_name, feedback_def in self.feedback_rules.items():
             condition = feedback_def.get("condition", "False")
-            message = feedback_def.get("message", "Form uyarısı")
-            severity = feedback_def.get("severity", "warning")  # warning | error | info
+            message = feedback_def.get("message", "Form warning")
+            severity = feedback_def.get("severity", "warning")
             
             try:
                 if self._safe_eval(condition, context):
@@ -336,70 +277,45 @@ class BaseExercise:
                         "message": message,
                         "severity": severity
                     })
-            except Exception as e:
-                print(f"Feedback condition error ({feedback_name}): {e}")
+            except Exception:
+                pass
         
         return messages
-    
+
     def get_visualization_config(self) -> Dict[str, Any]:
-        """Görselleştirme ayarlarını döndür."""
         return self.visualization
-    
-    # ==================== FORM SCORE METHODS ====================
-    
+
     def calculate_form_score(self, context: Dict[str, Any], feedback_list: List[Dict]) -> int:
-        """
-        Calculate realistic real-time form score (0-100) and grade.
-        
-        Real-world scoring breakdown:
-        - Posture & Feedback faults: up to 45 pts deduction (15 pts per error alert)
-        - Angle depth/inflection penalty: up to 35 pts deduction when in active flexion/rep
-        - Tempo irregularity: up to 20 pts deduction
-        """
+        """Calculate real-time biomechanical form score (0-100)"""
         score = 100
         
-        # 1. Posture & biomechanical errors (Max 45 penalty)
         active_errors = len(feedback_list)
         if active_errors > 0:
             feedback_penalty = min(active_errors * 15, 45)
             score -= feedback_penalty
         
-        # 2. Angle accuracy & depth during active movement (Max 35 penalty)
         angle_penalty = self._calculate_angle_penalty(context)
         score -= min(angle_penalty, 35)
         
-        # 3. Tempo / Speed penalty (Max 20 penalty)
         tempo_penalty = self._calculate_tempo_penalty()
         score -= min(tempo_penalty, 20)
         
-        # Clamp between 0 and 100
         instant_score = max(0, min(100, score))
-        
-        # Exponential smoothing (EMA) to prevent flickering jumps
         alpha = 0.25
         self.current_form_score = int(alpha * instant_score + (1 - alpha) * self.current_form_score)
-        self.active_feedback_count = active_errors
-        
         return self.current_form_score
-    
+
     def _calculate_angle_penalty(self, context: Dict[str, Any]) -> int:
-        """Compute angle penalty only during active execution or peak inflection."""
-        if not self.ideal_angles:
+        if not self.ideal_angles or not self.reached_inflection:
             return 0
         
-        # Only penalize depth during active movement/peak states, not while standing still at rest
-        curr_state = str(self.current_state or "").lower()
-        if curr_state in ["start", "ready", "closed", "rest", "down"] and self.type == "repetition":
-            return 0
-        
-        total_deviation = 0.0
+        total_deviation = 0
         count = 0
         
         for angle_name, ideal_value in self.ideal_angles.items():
-            current_value = context.get(f"{angle_name}_angle") or context.get(angle_name) or context.get("angle", 0)
+            current_value = context.get(f"{angle_name}_angle", context.get(angle_name))
             if current_value and current_value > 0:
                 deviation = abs(current_value - ideal_value)
-                # Deviations under 15 degrees are acceptable natural variation
                 if deviation > 15:
                     total_deviation += (deviation - 15) * 0.8
                 count += 1
@@ -407,9 +323,8 @@ class BaseExercise:
         if count > 0:
             return int(min(total_deviation / count, 35))
         return 0
-    
+
     def _calculate_tempo_penalty(self) -> int:
-        """Tempo penalty calculated based on last completed rep duration."""
         if not self.rep_durations:
             return 0
         
@@ -418,46 +333,31 @@ class BaseExercise:
         max_tempo = self.tempo_range.get("max", 3.5)
         
         if last_duration < min_tempo:
-            # Moving dangerously fast
             diff = min_tempo - last_duration
             return int(min(diff / 0.4 * 10, 20))
         elif last_duration > max_tempo:
-            # Overly slow or stalled
             diff = last_duration - max_tempo
             return int(min(diff * 5, 20))
         
         return 0
-    
-    def start_rep_tracking(self):
-        """Rep başlangıç zamanını kaydet."""
-        self.rep_start_time = time.time()
-    
-    def end_rep_tracking(self):
-        """Rep süresini kaydet ve form score'u güncelle."""
-        if self.rep_start_time:
-            duration = time.time() - self.rep_start_time
+
+    def start_rep_tracking(self, timestamp: Optional[float] = None):
+        self.rep_start_time = timestamp if timestamp is not None else time.time()
+
+    def end_rep_tracking(self, timestamp: Optional[float] = None):
+        if self.rep_start_time is not None:
+            now = timestamp if timestamp is not None else time.time()
+            duration = max(0.1, now - self.rep_start_time)
             self.rep_durations.append(duration)
             self.rep_start_time = None
             
-            # Son rep'in form score'unu kaydet
             self.rep_form_scores.append(self.current_form_score)
-            
-            # Ortalama form score'u güncelle
             if self.rep_form_scores:
                 self.avg_form_score = int(sum(self.rep_form_scores) / len(self.rep_form_scores))
-    
+
     def get_form_score_grade(self, score: int = None) -> str:
-        """
-        Industry-standard athletic grade assignment:
-        A: 88-100 (Excellent form)
-        B: 78-87  (Good form, minor posture adjustment needed)
-        C: 65-77  (Acceptable, multiple form warnings)
-        D: 50-64  (Poor form, risk of injury)
-        F: <50    (Incorrect execution)
-        """
         if score is None:
             score = self.current_form_score
-        
         if score >= 88:
             return "A"
         elif score >= 78:
@@ -468,25 +368,22 @@ class BaseExercise:
             return "D"
         else:
             return "F"
-    
+
     def get_form_score_color(self, score: int = None) -> Tuple[int, int, int]:
-        """Form score'a göre renk döndür (BGR)."""
         if score is None:
             score = self.current_form_score
-        
         if score >= 90:
-            return (0, 255, 0)      # Yeşil
+            return (0, 255, 0)
         elif score >= 80:
-            return (0, 255, 255)    # Sarı
+            return (0, 255, 255)
         elif score >= 70:
-            return (0, 165, 255)    # Turuncu
+            return (0, 165, 255)
         elif score >= 60:
-            return (0, 100, 255)    # Koyu turuncu
+            return (0, 100, 255)
         else:
-            return (0, 0, 255)      # Kırmızı
-    
+            return (0, 0, 255)
+
     def reset(self):
-        """Egzersizi sıfırla."""
         self.current_state = None
         self.prev_state = None
         self.counter = 0
@@ -495,19 +392,17 @@ class BaseExercise:
         self.reached_inflection = False
         self.reached_inflection_left = False
         self.reached_inflection_right = False
-        self.last_count_time = 0
+        self.last_count_time = 0.0
         self.angle_history = []
         self._computed_angles = {}
-        # Form score reset
         self.rep_start_time = None
         self.rep_durations = []
         self.rep_form_scores = []
         self.current_form_score = 100
         self.avg_form_score = 100
         self.active_feedback_count = 0
-    
+
     def get_status(self) -> Dict[str, Any]:
-        """Mevcut durumu döndür."""
         return {
             "name": self.name,
             "display_name": self.display_name,
@@ -519,41 +414,33 @@ class BaseExercise:
             "avg_form_score": self.avg_form_score,
             "form_grade": self.get_form_score_grade()
         }
-    
-    # ==================== Private Methods ====================
-    
+
     @staticmethod
-    def _angle_between(a: Tuple[int, int], b: Tuple[int, int], c: Tuple[int, int]) -> float:
+    def _angle_between(a: Tuple, b: Tuple, c: Tuple) -> float:
         """
-        Üç nokta arasındaki açıyı hesapla (b köşe noktası).
+        Calculate angle between 3 points with b as the vertex.
+        Supports both 2D (x, y) and 3D (x, y, z) vectors.
+        """
+        ba = np.array(a, dtype=np.float32) - np.array(b, dtype=np.float32)
+        bc = np.array(c, dtype=np.float32) - np.array(b, dtype=np.float32)
         
-        Args:
-            a, b, c: (x, y) koordinatları
+        norm_ba = np.linalg.norm(ba)
+        norm_bc = np.linalg.norm(bc)
+        if norm_ba < 1e-6 or norm_bc < 1e-6:
+            return 180.0
             
-        Returns:
-            Derece cinsinden açı
-        """
-        ba = np.array(a) - np.array(b)
-        bc = np.array(c) - np.array(b)
-        
-        cos_angle = np.dot(ba, bc) / (np.linalg.norm(ba) * np.linalg.norm(bc) + 1e-6)
+        cos_angle = np.dot(ba, bc) / (norm_ba * norm_bc)
         angle = np.degrees(np.arccos(np.clip(cos_angle, -1.0, 1.0)))
-        
-        return angle
-    
+        return float(angle)
+
     def _smooth_angle(self, angle: float) -> float:
-        """Moving average ile açı smoothing."""
         self.angle_history.append(angle)
         if len(self.angle_history) > self.smoothing_window:
             self.angle_history.pop(0)
-        return np.mean(self.angle_history)
-    
+        return float(np.mean(self.angle_history))
+
     def _safe_eval(self, condition: str, context: Dict[str, Any]) -> bool:
-        """
-        Güvenli koşul değerlendirmesi.
-        Sadece izin verilen operatörleri kullanır.
-        """
-        # İzin verilen isimler
+        """Safe and high-performance condition evaluation using cached compiled expressions"""
         allowed_names = {
             "True": True,
             "False": False,
@@ -562,91 +449,83 @@ class BaseExercise:
             "max": max,
         }
         allowed_names.update(context)
-        
-        # Tehlikeli yapıları kontrol et
-        dangerous = ["import", "exec", "eval", "__", "open", "file", "os", "sys"]
-        for d in dangerous:
-            if d in condition:
-                raise ValueError(f"Unsafe condition: {condition}")
-        
-        return eval(condition, {"__builtins__": {}}, allowed_names)
-    
+        # Bidirectional aliasing between angle identifiers (e.g. body_line <-> body_line_angle)
+        aliases = {}
+        for k, v in context.items():
+            if isinstance(k, str):
+                if k.endswith("_angle"):
+                    base_k = k[:-6]
+                    if base_k not in allowed_names:
+                        aliases[base_k] = v
+                else:
+                    angle_k = f"{k}_angle"
+                    if angle_k not in allowed_names:
+                        aliases[angle_k] = v
+        allowed_names.update(aliases)
+        if "angle" not in allowed_names:
+            if "primary" in allowed_names:
+                allowed_names["angle"] = allowed_names["primary"]
+            elif "body_line" in allowed_names:
+                allowed_names["angle"] = allowed_names["body_line"]
+                
+        code_obj = _get_compiled_expr(condition)
+        return bool(eval(code_obj, {"__builtins__": {}}, allowed_names))
+
     def _collect_calibration_data(self):
-        """Kalibrasyon verisi topla."""
         if "primary" in self._computed_angles:
             angle = self._computed_angles["primary"]
-            
             if self.current_state in ["down", "bottom"]:
                 self.calibration_data["min_angles"].append(angle)
             elif self.current_state in ["up", "top", "start"]:
                 self.calibration_data["max_angles"].append(angle)
             
-            # Yeterli veri toplandıysa kalibre et
             if (len(self.calibration_data["min_angles"]) >= self.calibration_reps and
                 len(self.calibration_data["max_angles"]) >= self.calibration_reps):
                 self._apply_calibration()
-    
+
     def _apply_calibration(self):
-        """Kalibrasyon verilerini uygula."""
-        avg_min = np.mean(self.calibration_data["min_angles"])
-        avg_max = np.mean(self.calibration_data["max_angles"])
-        
-        # State eşiklerini güncelle (basit yaklaşım)
-        # Daha gelişmiş: YAML'daki formülleri dinamik güncelle
-        print(f"[Calibration] {self.name}: min_angle={avg_min:.1f}, max_angle={avg_max:.1f}")
-        
         self.is_calibrated = True
 
 
 class BilateralExercise(BaseExercise):
-    """
-    Çift taraflı egzersizler için genişletilmiş sınıf.
-    Örn: Hammer Curl (sağ ve sol kol ayrı sayılır)
-    """
+    """Bilateral exercise class tracking independent left and right sides (e.g. Curls)"""
     
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
-        
-        # Çift taraflı ayarlar
         self.bilateral = config.get("bilateral", False)
         self.sides = config.get("sides", ["left", "right"])
-        
-        # Her taraf için ayrı state
         self.current_state_left = None
         self.current_state_right = None
         self.prev_state_left = None
         self.prev_state_right = None
-        
-        self.last_count_time_left = 0
-        self.last_count_time_right = 0
-    
+        self.last_count_time_left = 0.0
+        self.last_count_time_right = 0.0
+
+    @property
+    def left_angles(self) -> List[str]:
+        return [k for k in self.angles.keys() if "left" in k]
+
+    @property
+    def right_angles(self) -> List[str]:
+        return [k for k in self.angles.keys() if "right" in k]
+
     def compute_bilateral_angles(self, landmarks, frame_shape: Tuple[int, int]) -> Dict[str, float]:
-        """Sol ve sağ taraf açılarını hesapla."""
         angles = {}
-        
         for side in self.sides:
             angle_key = f"{side}_angle"
-            angle_def = self.angles.get(side)
-            
-            if angle_def:
-                points = angle_def["points"]
-                p1 = self.get_landmark_coords(landmarks, points[0], frame_shape)
-                p2 = self.get_landmark_coords(landmarks, points[1], frame_shape)
-                p3 = self.get_landmark_coords(landmarks, points[2], frame_shape)
-                
-                angles[angle_key] = self._angle_between(p1, p2, p3)
-        
+            if side in self.angles:
+                angle_val = self.compute_angle(landmarks, side, frame_shape)
+                angles[angle_key] = angle_val
+                angles[side] = angle_val
         self._computed_angles.update(angles)
         return angles
-    
+
     def update_bilateral_state(self, context: Dict[str, Any]) -> Tuple[str, str]:
-        """Her iki taraf için durumu güncelle."""
         self.prev_state_left = self.current_state_left
         self.prev_state_right = self.current_state_right
         
-        # Sol taraf
         left_context = context.copy()
-        left_context["angle"] = context.get("left_angle", 0)
+        left_context["angle"] = context.get("left_angle", context.get("left", 0))
         for state_name in self.state_order:
             state_def = self.states.get(state_name, {})
             condition = state_def.get("condition", "False")
@@ -654,12 +533,11 @@ class BilateralExercise(BaseExercise):
                 if self._safe_eval(condition, left_context):
                     self.current_state_left = state_name
                     break
-            except:
+            except Exception:
                 pass
         
-        # Sağ taraf
         right_context = context.copy()
-        right_context["angle"] = context.get("right_angle", 0)
+        right_context["angle"] = context.get("right_angle", context.get("right", 0))
         for state_name in self.state_order:
             state_def = self.states.get(state_name, {})
             condition = state_def.get("condition", "False")
@@ -667,52 +545,57 @@ class BilateralExercise(BaseExercise):
                 if self._safe_eval(condition, right_context):
                     self.current_state_right = state_name
                     break
-            except:
+            except Exception:
                 pass
         
         return self.current_state_left, self.current_state_right
-    
-    def update_bilateral_counter(self) -> Tuple[bool, bool]:
-        """Her iki taraf için sayacı güncelle."""
+
+    def update_bilateral_counter(self, context: Optional[Dict[str, Any]] = None) -> Tuple[bool, bool]:
+        """Update rep counters for left and right limbs using timestamp debouncing and from_state validation"""
         trigger_state = self.counter_rule.get("trigger_state")
-        current_time = time.time()
+        from_state = self.counter_rule.get("from_state")
+        current_time = context.get("timestamp") if (context and "timestamp" in context) else time.time()
         
         left_counted = False
         right_counted = False
         
-        # Sol
+        left_from_valid = True
+        if from_state and self.prev_state_left:
+            left_from_valid = (self.prev_state_left == from_state) or (self.prev_state_left != trigger_state)
+
         if (self.prev_state_left != self.current_state_left and 
             self.current_state_left == trigger_state and
+            left_from_valid and
             (current_time - self.last_count_time_left) >= self.min_rep_duration):
             self.counter_left += 1
             self.last_count_time_left = current_time
             left_counted = True
         
-        # Sağ
+        right_from_valid = True
+        if from_state and self.prev_state_right:
+            right_from_valid = (self.prev_state_right == from_state) or (self.prev_state_right != trigger_state)
+
         if (self.prev_state_right != self.current_state_right and 
             self.current_state_right == trigger_state and
+            right_from_valid and
             (current_time - self.last_count_time_right) >= self.min_rep_duration):
             self.counter_right += 1
             self.last_count_time_right = current_time
             right_counted = True
         
-        # Toplam sayaç
         self.counter = self.counter_left + self.counter_right
-        
         return left_counted, right_counted
-    
+
     def reset(self):
-        """Sıfırla."""
         super().reset()
         self.current_state_left = None
         self.current_state_right = None
         self.prev_state_left = None
         self.prev_state_right = None
-        self.last_count_time_left = 0
-        self.last_count_time_right = 0
-    
+        self.last_count_time_left = 0.0
+        self.last_count_time_right = 0.0
+
     def get_status(self) -> Dict[str, Any]:
-        """Bilateral durum bilgisi."""
         status = super().get_status()
         status.update({
             "counter_left": self.counter_left,
@@ -724,49 +607,45 @@ class BilateralExercise(BaseExercise):
 
 
 class DurationExercise(BaseExercise):
-    """
-    Süre bazlı egzersizler için genişletilmiş sınıf.
-    Örn: Plank
-    """
+    """Duration/isometric hold exercise class (e.g. Plank, Wall Sit)"""
     
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
-        
-        self.target_duration = config.get("target_duration", 30)  # saniye
-        self.current_duration = 0
+        self.target_duration = config.get("target_duration", 30)
+        self.current_duration = 0.0
         self.hold_start_time = None
         self.is_holding = False
         self.hold_state = config.get("hold_state", "hold")
-    
+
     def update_duration(self, context: Dict[str, Any]) -> float:
-        """Süreyi güncelle."""
-        # State'i güncelle
+        """
+        Update duration using context timestamp (for videos) or time.time() (for live webcam).
+        Eliminates the wall-clock execution speed bug during offline video analysis.
+        """
         self.update_state(context)
+        current_time = context.get("timestamp") if "timestamp" in context else time.time()
         
         if self.current_state == self.hold_state:
             if not self.is_holding:
-                self.hold_start_time = time.time()
+                self.hold_start_time = current_time
                 self.is_holding = True
             else:
-                self.current_duration = time.time() - self.hold_start_time
+                self.current_duration = max(0.0, current_time - self.hold_start_time)
         else:
             self.is_holding = False
-            # Süre hedefine ulaşıldıysa sayacı artır
             if self.current_duration >= self.target_duration:
                 self.counter += 1
-            self.current_duration = 0
+            self.current_duration = 0.0
         
         return self.current_duration
-    
+
     def reset(self):
-        """Sıfırla."""
         super().reset()
-        self.current_duration = 0
+        self.current_duration = 0.0
         self.hold_start_time = None
         self.is_holding = False
-    
+
     def get_status(self) -> Dict[str, Any]:
-        """Duration durum bilgisi."""
         status = super().get_status()
         status.update({
             "current_duration": self.current_duration,

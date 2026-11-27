@@ -140,7 +140,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 .then(data => {
                     if (data.status === 'error' || data.status === 'not_found') {
                         clearInterval(pollInterval);
-                        alert('Analysis Error: ' + data.error);
+                        const errorMsg = data.error || (data.status === 'not_found' ? 'Video analysis session expired' : 'Video processing encountered an error');
+                        alert('Analysis Error: ' + errorMsg);
                         analyzeBtn.disabled = false;
                         progressContainer.style.display = 'none';
                         return;

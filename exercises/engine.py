@@ -1,8 +1,6 @@
 """
-Exercise Engine - Hareket motorunu kullanmak için yüksek seviye API
-
-Bu modül, BaseExercise sınıfını frame işleme döngüsünde
-kolayca kullanılabilir hale getirir.
+Exercise Engine - High level API for exercise execution and visual feedback.
+Coordinates biomechanical tracking, FSM state evaluation, and on-frame HUD overlays.
 """
 
 import cv2
@@ -16,34 +14,19 @@ from utils.draw_text_with_background import draw_text_with_background
 
 class ExerciseEngine:
     """
-    Egzersiz motoru - frame işleme ve görselleştirme için ana sınıf.
-    
-    Kullanım:
-        engine = ExerciseEngine()
-        engine.set_exercise("squat")
-        
-        # Frame döngüsünde:
-        result = engine.process_frame(frame, landmarks)
+    Exercise Engine - Main interface for per-frame biomechanical analysis.
     """
     
     def __init__(self):
         self.exercise: Optional[BaseExercise] = None
-        self.exercise_name: str = None
+        self.exercise_name: Optional[str] = None
         self._exercise_info: Dict = {}
         self.last_feedback: List[Dict] = []
         self.last_form_score: int = 100
         self.has_wrong_pose: bool = False
         
     def set_exercise(self, exercise_name: str) -> bool:
-        """
-        Aktif egzersizi ayarla.
-        
-        Args:
-            exercise_name: Egzersiz adı (örn: "squat")
-            
-        Returns:
-            Başarılı ise True
-        """
+        """Set active exercise profile from YAML definition"""
         try:
             self.exercise = load_exercise(exercise_name)
             self.exercise_name = exercise_name
@@ -57,7 +40,7 @@ class ExerciseEngine:
             return False
     
     def reset(self):
-        """Mevcut egzersizi sıfırla."""
+        """Reset current exercise state and counters"""
         self.last_feedback = []
         self.last_form_score = 100
         self.has_wrong_pose = False
@@ -65,7 +48,7 @@ class ExerciseEngine:
             self.exercise.reset()
     
     def get_latest_feedback_text(self) -> str:
-        """Mevcut feedback mesajlarını metin olarak al."""
+        """Retrieve aggregated feedback text for HUD and speech alert"""
         if self.last_feedback:
             messages = [fb.get("message", "") for fb in self.last_feedback if fb.get("message")]
             if messages:
@@ -74,21 +57,19 @@ class ExerciseEngine:
             return f"Form alert: Form score low ({self.last_form_score}%). Check your posture!"
         return "Good form! Keep going."
 
-    def process_frame(self, frame: np.ndarray, landmarks) -> Dict[str, Any]:
+    def process_frame(self, frame: np.ndarray, landmarks, timestamp: Optional[float] = None) -> Dict[str, Any]:
         """
-        Frame'i işle ve egzersiz verilerini güncelle.
+        Process frame and evaluate joint angles, state transitions, and form feedback.
         
         Args:
-            frame: OpenCV frame (BGR)
+            frame: BGR frame from OpenCV
             landmarks: MediaPipe pose landmarks
-            
-        Returns:
-            İşlem sonuçları dict'i
+            timestamp: Optional playback timestamp in seconds (for offline video analysis)
         """
         if not self.exercise or not landmarks:
             return {"success": False, "error": "No exercise or landmarks"}
         
-        frame_shape = frame.shape[:2]  # (height, width)
+        frame_shape = frame.shape[:2]
         
         result = {
             "success": True,
@@ -101,23 +82,17 @@ class ExerciseEngine:
         }
         
         try:
-            # Bilateral (çift taraflı) egzersiz mi?
             if isinstance(self.exercise, BilateralExercise):
-                result = self._process_bilateral(frame, landmarks, frame_shape, result)
-            
-            # Duration (süre bazlı) egzersiz mi?
+                result = self._process_bilateral(frame, landmarks, frame_shape, result, timestamp=timestamp)
             elif isinstance(self.exercise, DurationExercise):
-                result = self._process_duration(frame, landmarks, frame_shape, result)
-            
-            # Normal egzersiz
+                result = self._process_duration(frame, landmarks, frame_shape, result, timestamp=timestamp)
             else:
-                result = self._process_standard(frame, landmarks, frame_shape, result)
+                result = self._process_standard(frame, landmarks, frame_shape, result, timestamp=timestamp)
             
-            # Görselleştirme
+            # Draw skeleton connections and live HUD overlays
             self._draw_visualization(frame, landmarks, frame_shape)
             self._draw_feedback(frame, result["feedback"])
             
-            # Form feedback ve wrong pose kaydı
             self.last_feedback = result.get("feedback", [])
             self.last_form_score = result.get("form_score", 100)
             self.has_wrong_pose = len(self.last_feedback) > 0 or self.last_form_score < 75
@@ -129,36 +104,26 @@ class ExerciseEngine:
         
         return result
     
-    def _process_standard(self, frame, landmarks, frame_shape, result):
-        """Standart tekrar bazlı egzersiz işleme."""
-        # Tüm açıları hesapla
+    def _process_standard(self, frame, landmarks, frame_shape, result, timestamp: Optional[float] = None):
+        """Standard repetition exercise processing"""
         self.exercise.compute_all_angles(landmarks, frame_shape)
-        
-        # Context oluştur
         context = self.exercise.get_context(landmarks, frame_shape)
+        if timestamp is not None:
+            context["timestamp"] = timestamp
         
-        # State güncelle
         prev_state = self.exercise.current_state
         self.exercise.update_state(context)
         
-        # Rep tracking başlat (descent başladığında)
         if prev_state == "start" and self.exercise.current_state == "descent":
-            self.exercise.start_rep_tracking()
+            self.exercise.start_rep_tracking(timestamp)
         
-        # Sayacı güncelle
-        counted = self.exercise.update_counter()
-        
-        # Feedback kontrol
+        counted = self.exercise.update_counter(context)
         feedback = self.exercise.check_feedback(context)
-        
-        # FORM SCORE hesapla
         form_score = self.exercise.calculate_form_score(context, feedback)
         
-        # Rep tamamlandıysa tracking bitir
         if counted:
-            self.exercise.end_rep_tracking()
+            self.exercise.end_rep_tracking(timestamp)
         
-        # Sonuçları doldur
         result.update({
             "counter": self.exercise.counter,
             "state": self.exercise.current_state,
@@ -169,18 +134,16 @@ class ExerciseEngine:
             "avg_form_score": self.exercise.avg_form_score,
             "form_grade": self.exercise.get_form_score_grade()
         })
-        
         return result
     
-    def _process_bilateral(self, frame, landmarks, frame_shape, result):
-        """Bilateral egzersiz işleme."""
+    def _process_bilateral(self, frame, landmarks, frame_shape, result, timestamp: Optional[float] = None):
+        """Bilateral exercise processing (independent Left/Right limbs)"""
         exercise: BilateralExercise = self.exercise
-        
-        # Her iki taraf için açıları hesapla
         exercise.compute_bilateral_angles(landmarks, frame_shape)
-        
-        # Context oluştur
         context = exercise.get_context(landmarks, frame_shape)
+        if timestamp is not None:
+            context["timestamp"] = timestamp
+            
         left_val = exercise._computed_angles.get("left_angle", exercise._computed_angles.get("left", 0))
         right_val = exercise._computed_angles.get("right_angle", exercise._computed_angles.get("right", 0))
         context["left_angle"] = left_val
@@ -190,21 +153,14 @@ class ExerciseEngine:
         if "angle" not in context or context["angle"] == 0:
             context["angle"] = min(left_val, right_val) if (left_val or right_val) else 0
         
-        # Her iki taraf için state güncelle
         exercise.update_bilateral_state(context)
+        left_counted, right_counted = exercise.update_bilateral_counter(context)
         
-        # Sayaçları güncelle
-        left_counted, right_counted = exercise.update_bilateral_counter()
-        
-        # Feedback kontrol
         context["counter_left"] = exercise.counter_left
         context["counter_right"] = exercise.counter_right
         feedback = exercise.check_feedback(context)
-        
-        # FORM SCORE hesapla
         form_score = exercise.calculate_form_score(context, feedback)
         
-        # Sonuçları doldur
         result.update({
             "counter": exercise.counter,
             "counter_left": exercise.counter_left,
@@ -218,29 +174,20 @@ class ExerciseEngine:
             "avg_form_score": exercise.avg_form_score,
             "form_grade": exercise.get_form_score_grade()
         })
-        
         return result
     
-    def _process_duration(self, frame, landmarks, frame_shape, result):
-        """Duration egzersiz işleme."""
+    def _process_duration(self, frame, landmarks, frame_shape, result, timestamp: Optional[float] = None):
+        """Duration / isometric hold exercise processing"""
         exercise: DurationExercise = self.exercise
-        
-        # Açıları hesapla
         exercise.compute_all_angles(landmarks, frame_shape)
-        
-        # Context oluştur
         context = exercise.get_context(landmarks, frame_shape)
-        
-        # Süreyi güncelle (bu aynı zamanda state'i de günceller)
+        if timestamp is not None:
+            context["timestamp"] = timestamp
+            
         current_duration = exercise.update_duration(context)
-        
-        # Feedback kontrol
         feedback = exercise.check_feedback(context)
-        
-        # FORM SCORE hesapla
         form_score = exercise.calculate_form_score(context, feedback)
         
-        # Sonuçları doldur
         result.update({
             "counter": exercise.counter,
             "state": exercise.current_state,
@@ -253,69 +200,54 @@ class ExerciseEngine:
             "avg_form_score": exercise.avg_form_score,
             "form_grade": exercise.get_form_score_grade()
         })
-        
         return result
-    
+
     def _draw_visualization(self, frame, landmarks, frame_shape):
-        """Egzersiz görselleştirmesi çiz."""
-        if not self.exercise:
+        """Draw tracked joint angles and kinematic reference lines"""
+        vis_config = self.exercise.get_visualization_config()
+        if not vis_config:
             return
         
-        viz_config = self.exercise.get_visualization_config()
-        
-        # Çizgileri çiz
-        for line in viz_config.get("lines", []):
-            points = line["points"]
-            color = tuple(line.get("color", [0, 255, 0]))
+        lines = vis_config.get("lines", [])
+        for line in lines:
+            points = line.get("points", [])
+            color = line.get("color", [0, 255, 0])
             thickness = line.get("thickness", 2)
             
-            try:
-                p1 = self.exercise.get_landmark_coords(landmarks, points[0], frame_shape)
-                p2 = self.exercise.get_landmark_coords(landmarks, points[1], frame_shape)
-                cv2.line(frame, p1, p2, color, thickness, lineType=cv2.LINE_AA)
-            except:
-                pass
+            if len(points) >= 2:
+                try:
+                    p1 = self.exercise.get_landmark_coords(landmarks, points[0], frame_shape)
+                    p2 = self.exercise.get_landmark_coords(landmarks, points[1], frame_shape)
+                    cv2.line(frame, p1, p2, color, thickness)
+                except Exception:
+                    pass
         
-        # Daireleri çiz
-        for circle in viz_config.get("circles", []):
-            point = circle["point"]
-            color = tuple(circle.get("color", [0, 255, 0]))
-            radius = circle.get("radius", 5)
+        angles_to_show = vis_config.get("angles", [])
+        for angle_item in angles_to_show:
+            angle_name = angle_item.get("name")
+            label = angle_item.get("label", angle_name)
+            pos_landmark = angle_item.get("position", "left_hip")
+            offset = angle_item.get("offset", [10, 0])
             
             try:
-                center = self.exercise.get_landmark_coords(landmarks, point, frame_shape)
-                cv2.circle(frame, center, radius, color, -1)
-            except:
-                pass
-        
-        # Açı metinlerini çiz
-        for angle_display in viz_config.get("angle_display", []):
-            angle_name = angle_display["angle"]
-            position_point = angle_display["position"]
-            offset = angle_display.get("offset", [10, -10])
-            label = angle_display.get("label", "Angle")
-            
-            try:
-                pos = self.exercise.get_landmark_coords(landmarks, position_point, frame_shape)
+                pos = self.exercise.get_landmark_coords(landmarks, pos_landmark, frame_shape)
                 angle_value = self.exercise._computed_angles.get(angle_name, 0)
                 text = f"{label}: {int(angle_value)}"
                 text_pos = (pos[0] + offset[0], pos[1] + offset[1])
                 cv2.putText(frame, text, text_pos, cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 2)
-            except:
+            except Exception:
                 pass
     
     def _draw_feedback(self, frame, feedback_list):
-        """Feedback mesajlarını ve form uyarılarını belirgin bir banner olarak çiz."""
+        """Draw feedback alerts and biomechanical posture banners"""
         h, w = frame.shape[:2]
         
-        # Eğer aktif feedback mesajları varsa
         if feedback_list:
             y_offset = h - 60
             for fb in feedback_list:
                 message = fb.get("message", "Check Form")
                 severity = fb.get("severity", "warning")
                 
-                # Severity'ye göre renk: Kırmızı (error), Turuncu/Sarı (warning)
                 if severity == "error":
                     bg_color = (0, 0, 220)
                 elif severity == "warning":
@@ -323,14 +255,12 @@ class ExerciseEngine:
                 else:
                     bg_color = (0, 180, 200)
                 
-                # Belirgin ve büyük font ile ekranın ortasında/altında çiz
                 draw_text_with_background(
                     frame, f"ALERT: {message}", (20, y_offset),
                     cv2.FONT_HERSHEY_DUPLEX, 0.65, (255, 255, 255), bg_color, 2
                 )
                 y_offset -= 38
         elif self.last_form_score < 75:
-            # Düşük form skoru uyarısı
             draw_text_with_background(
                 frame, f"FORM WARNING: Score {self.last_form_score}% - Adjust Posture", (20, h - 60),
                 cv2.FONT_HERSHEY_DUPLEX, 0.65, (255, 255, 255), (0, 0, 220), 2
@@ -338,10 +268,7 @@ class ExerciseEngine:
     
     def draw_status_overlay(self, frame, exercise_goal: int = 10, sets_goal: int = 3, 
                            sets_completed: int = 0):
-        """
-        Durum overlay'ini çiz (sayaç, set, stage).
-        Temiz ve modern badge tasarımı.
-        """
+        """Render rep count, set progress, and movement stage badge"""
         if not self.exercise:
             return
         
@@ -350,7 +277,6 @@ class ExerciseEngine:
         counter = self.exercise.counter
         state = self.exercise.current_state or "Ready"
         
-        # Sol üst badge 1: Egzersiz & Reps
         status_line1 = f"{ex_display} | Reps: {counter}/{exercise_goal} | Set: {sets_completed + 1}/{sets_goal}"
         draw_text_with_background(
             frame, status_line1, 
@@ -358,7 +284,6 @@ class ExerciseEngine:
             (255, 255, 255), (35, 35, 35), 1
         )
         
-        # Sol üst badge 2: Stage
         status_line2 = f"Stage: {state.title()}"
         if isinstance(self.exercise, BilateralExercise):
             status_line2 += f" (L: {self.exercise.counter_left} | R: {self.exercise.counter_right})"
@@ -374,9 +299,7 @@ class ExerciseEngine:
         )
     
     def draw_form_score(self, frame):
-        """
-        Form Score göstergesini sağ üst köşede temiz bir badge olarak çiz.
-        """
+        """Render real-time form score badge (0-100 & athletic grade A-F)"""
         if not self.exercise:
             return
         
@@ -387,50 +310,37 @@ class ExerciseEngine:
         
         h, w = frame.shape[:2]
         
-        # Sağ üst köşe badge pozisyonu
         box_w = 150
         box_h = 75
         x_pos = w - box_w - 15
         y_pos = 15
         
-        # Arka plan kutusu
         cv2.rectangle(frame, (x_pos, y_pos), (x_pos + box_w, y_pos + box_h), (30, 30, 30), -1)
         cv2.rectangle(frame, (x_pos, y_pos), (x_pos + box_w, y_pos + box_h), color, 2)
         
-        # Headings
         cv2.putText(frame, "FORM SCORE", (x_pos + 12, y_pos + 20), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (200, 200, 200), 1)
-        
-        # Score & Grade
         cv2.putText(frame, f"{score}", (x_pos + 12, y_pos + 52), 
                    cv2.FONT_HERSHEY_SIMPLEX, 1.1, color, 2)
-        
         cv2.putText(frame, f"[{grade}]", (x_pos + 95, y_pos + 50), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
-        
-        # Avg line
         cv2.putText(frame, f"Avg: {avg_score}%", (x_pos + 12, y_pos + 68), 
                    cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 180, 180), 1)
 
-    
     def get_counter(self) -> int:
-        """Mevcut sayacı al."""
         if self.exercise:
             return self.exercise.counter
         return 0
     
     def get_status(self) -> Dict[str, Any]:
-        """Mevcut durumu al."""
         if self.exercise:
             return self.exercise.get_status()
         return {}
     
     @staticmethod
     def list_exercises() -> List[str]:
-        """Mevcut egzersizleri listele."""
         return get_available_exercises()
     
     @staticmethod
     def get_info(exercise_name: str) -> Dict:
-        """Egzersiz bilgilerini al."""
         return get_exercise_info(exercise_name)

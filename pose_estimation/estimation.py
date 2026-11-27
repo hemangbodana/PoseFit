@@ -1,11 +1,13 @@
 import cv2
+import gc
 import mediapipe as mp
 
 class PoseEstimator:
     def __init__(self, static_mode=False, model_complexity=0):
         """
         Initialize PoseEstimator with ultra-fast real-time defaults.
-        model_complexity=0 (Lite) provides 3x-4x lower latency and smooth 30+ FPS.
+        model_complexity=0 (Lite) provides 3x-4x lower latency and smooth 30+ FPS
+        while consuming minimal memory.
         """
         self.mp_pose = mp.solutions.pose
         self.pose = self.mp_pose.Pose(
@@ -20,18 +22,28 @@ class PoseEstimator:
         self.mp_drawing_styles = mp.solutions.drawing_styles
     
     def close(self):
-        """Release resources"""
+        """Release MediaPipe resources and free memory"""
         if self.pose:
-            self.pose.close()
+            try:
+                self.pose.close()
+            except Exception:
+                pass
             self.pose = None
+            gc.collect()
 
     def estimate_pose(self, frame, exercise_type=None):
         """
         Process frame and return pose estimation landmarks.
         Renders full body pose skeleton landmarks for all exercises.
+        Optimized to pass frames by reference to prevent duplicate memory copies in C++.
         """
-        # BGR to RGB
+        if self.pose is None or frame is None:
+            return None
+
+        # Convert BGR to RGB
         rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        # Mark as not writeable to pass by reference to MediaPipe C++ without copying
+        rgb_frame.flags.writeable = False
 
         # Pose estimate
         results = self.pose.process(rgb_frame)
@@ -45,6 +57,5 @@ class PoseEstimator:
                 landmark_drawing_spec=self.mp_drawing_styles.get_default_pose_landmarks_style()
             )
 
+        del rgb_frame
         return results
-
-
