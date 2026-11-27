@@ -71,8 +71,8 @@ class ExerciseEngine:
             if messages:
                 return " | ".join(messages)
         if self.last_form_score < 75:
-            return f"Form score low ({self.last_form_score}%). Check your form!"
-        return ""
+            return f"Form alert: Form score low ({self.last_form_score}%). Check your posture!"
+        return "Good form! Keep going."
 
     def process_frame(self, frame: np.ndarray, landmarks) -> Dict[str, Any]:
         """
@@ -201,6 +201,9 @@ class ExerciseEngine:
         context["counter_right"] = exercise.counter_right
         feedback = exercise.check_feedback(context)
         
+        # FORM SCORE hesapla
+        form_score = exercise.calculate_form_score(context, feedback)
+        
         # Sonuçları doldur
         result.update({
             "counter": exercise.counter,
@@ -210,7 +213,10 @@ class ExerciseEngine:
             "state_right": exercise.current_state_right,
             "angles": exercise._computed_angles.copy(),
             "feedback": feedback,
-            "counted": left_counted or right_counted
+            "counted": left_counted or right_counted,
+            "form_score": form_score,
+            "avg_form_score": exercise.avg_form_score,
+            "form_grade": exercise.get_form_score_grade()
         })
         
         return result
@@ -231,6 +237,9 @@ class ExerciseEngine:
         # Feedback kontrol
         feedback = exercise.check_feedback(context)
         
+        # FORM SCORE hesapla
+        form_score = exercise.calculate_form_score(context, feedback)
+        
         # Sonuçları doldur
         result.update({
             "counter": exercise.counter,
@@ -239,7 +248,10 @@ class ExerciseEngine:
             "target_duration": exercise.target_duration,
             "is_holding": exercise.is_holding,
             "angles": exercise._computed_angles.copy(),
-            "feedback": feedback
+            "feedback": feedback,
+            "form_score": form_score,
+            "avg_form_score": exercise.avg_form_score,
+            "form_grade": exercise.get_form_score_grade()
         })
         
         return result
@@ -293,26 +305,36 @@ class ExerciseEngine:
                 pass
     
     def _draw_feedback(self, frame, feedback_list):
-        """Feedback mesajlarını çiz."""
-        y_offset = frame.shape[0] - 100  # Alt kısımdan başla
+        """Feedback mesajlarını ve form uyarılarını belirgin bir banner olarak çiz."""
+        h, w = frame.shape[:2]
         
-        for fb in feedback_list:
-            message = fb["message"]
-            severity = fb.get("severity", "warning")
-            
-            # Severity'ye göre renk
-            if severity == "error":
-                bg_color = (0, 0, 200)
-            elif severity == "warning":
-                bg_color = (0, 165, 255)
-            else:  # info
-                bg_color = (200, 200, 0)
-            
+        # Eğer aktif feedback mesajları varsa
+        if feedback_list:
+            y_offset = h - 60
+            for fb in feedback_list:
+                message = fb.get("message", "Check Form")
+                severity = fb.get("severity", "warning")
+                
+                # Severity'ye göre renk: Kırmızı (error), Turuncu/Sarı (warning)
+                if severity == "error":
+                    bg_color = (0, 0, 220)
+                elif severity == "warning":
+                    bg_color = (0, 140, 255)
+                else:
+                    bg_color = (0, 180, 200)
+                
+                # Belirgin ve büyük font ile ekranın ortasında/altında çiz
+                draw_text_with_background(
+                    frame, f"ALERT: {message}", (20, y_offset),
+                    cv2.FONT_HERSHEY_DUPLEX, 0.65, (255, 255, 255), bg_color, 2
+                )
+                y_offset -= 38
+        elif self.last_form_score < 75:
+            # Düşük form skoru uyarısı
             draw_text_with_background(
-                frame, message, (20, y_offset),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), bg_color, 1
+                frame, f"FORM WARNING: Score {self.last_form_score}% - Adjust Posture", (20, h - 60),
+                cv2.FONT_HERSHEY_DUPLEX, 0.65, (255, 255, 255), (0, 0, 220), 2
             )
-            y_offset -= 35
     
     def draw_status_overlay(self, frame, exercise_goal: int = 10, sets_goal: int = 3, 
                            sets_completed: int = 0):

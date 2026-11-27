@@ -89,17 +89,19 @@ video_analyses = {}  # Store ongoing video analyses
 MAX_VIDEO_SIZE_MB = 50  # Max 50MB video
 MAX_VIDEO_DURATION_SEC = 120  # Max 2 minutes
 
+camera_lock = threading.Lock()
+
 def initialize_camera():
     global camera
-    if camera is None:
+    with camera_lock:
+        if camera is not None and camera.isOpened():
+            return camera
         try:
             print("[INFO] Attempting to initialize camera...")
             camera = cv2.VideoCapture(0, cv2.CAP_DSHOW)
             if not camera.isOpened():
                 print("[WARNING] CAP_DSHOW failed, trying default backend...")
                 camera = cv2.VideoCapture(0)
-            if not camera.isOpened():
-                raise Exception("Camera 0 could not be opened.")
         except Exception as e:
             print(f"[WARNING] Primary camera initialization failed: {e}. Trying camera 1...")
             try:
@@ -109,19 +111,24 @@ def initialize_camera():
                 camera = None
 
         if camera and camera.isOpened():
-            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
             camera.set(cv2.CAP_PROP_FPS, 30)
-            print("[INFO] Camera initialized successfully.")
+            print("[INFO] Camera initialized successfully at 640x480 (Fast Mode).")
         else:
             camera = None
-    return camera
+        return camera
 
 def release_camera():
     global camera
-    if camera is not None:
-        camera.release()
-        camera = None
+    with camera_lock:
+        if camera is not None:
+            try:
+                camera.release()
+            except Exception as e:
+                print(f"[WARNING] Camera release error: {e}")
+            finally:
+                camera = None
 
 # Global pose estimator - ONLY ONE instance, created lazily when needed
 _pose_estimator = None
@@ -149,25 +156,30 @@ def generate_frames():
         return
 
     while True:
-        if camera is None:
-            if not initialize_camera():
-                time.sleep(0.1)
+        cam = camera
+        if cam is None or not cam.isOpened():
+            cam = initialize_camera()
+            if cam is None:
+                # Generate a clean status standby frame instead of crashing
+                blank_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+                cv2.putText(blank_frame, "Camera Offline. Retrying...", (140, 240),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 165, 255), 2)
+                ret, buffer = cv2.imencode('.jpg', blank_frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                if ret:
+                    yield (b'--frame\r\n'
+                           b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+                time.sleep(0.3)
                 continue
 
-        success, frame = camera.read()
-        if not success:
-            print("[WARNING] Failed to read frame from camera. Retrying...")
-            retry_count = 0
-            while retry_count < 3 and not success:
-                time.sleep(0.1)  # Short delay before retry
-                success, frame = camera.read()
-                retry_count += 1
-                print(f"[DEBUG] Retry {retry_count}: Frame read {'successful' if success else 'failed'}.")
+        try:
+            success, frame = cam.read()
+        except Exception as e:
+            logger.warning(f"Exception during cam.read(): {e}")
+            success = False
 
-            if not success:
-                print("[ERROR] Unable to read frame after multiple retries. Check camera connection.")
-                time.sleep(0.5)
-                continue
+        if not success or frame is None:
+            time.sleep(0.05)
+            continue
 
         # FPS calculation
         fps_counter += 1
@@ -204,21 +216,17 @@ def generate_frames():
 
                         # Check if rep goal is reached for current set
                         current_counter = exercise_engine.get_counter()
-                        if current_counter >= exercise_goal and exercise_goal > 0:
+                        if exercise_goal > 0 and current_counter >= (sets_completed + 1) * exercise_goal:
                             sets_completed += 1
-                            exercise_engine.reset()
-
-                            # Check if all sets are completed
                             if sets_completed >= sets_goal:
-                                exercise_running = False
                                 avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
-                                draw_text_with_background(frame, f"WORKOUT COMPLETE! Avg Score: {avg_score}", 
-                                                        (frame.shape[1]//2 - 200, frame.shape[0]//2),
-                                                        cv2.FONT_HERSHEY_DUPLEX, 1.0, (255, 255, 255), (0, 200, 0), 2)
+                                draw_text_with_background(frame, f"GOAL REACHED! Reps: {current_counter} | Avg: {avg_score}%", 
+                                                        (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
+                                                        cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 200, 0), 2)
                             else:
-                                draw_text_with_background(frame, f"SET {sets_completed} COMPLETE! Rest for 30 sec", 
-                                                        (frame.shape[1]//2 - 200, frame.shape[0]//2),
-                                                        cv2.FONT_HERSHEY_DUPLEX, 1.0, (255, 255, 255), (0, 0, 200), 2)
+                                draw_text_with_background(frame, f"SET {sets_completed} COMPLETE! Keep Going!", 
+                                                        (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
+                                                        cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 0, 200), 2)
             else:
                 # Display welcome message if no exercise is running
                 cv2.putText(frame, "Select an exercise to begin", (frame.shape[1]//2 - 180, frame.shape[0]//2),
@@ -232,15 +240,11 @@ def generate_frames():
             logger.error(f"Error in frame processing: {e}")
 
         # Display FPS
-        cv2.putText(frame, f"FPS: {current_fps:.1f}", (frame.shape[1] - 100, 30),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 1)
+        cv2.putText(frame, f"FPS: {current_fps:.1f}", (frame.shape[1] - 90, 25),
+                   cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 1)
                 
-        # Encode the frame in JPEG format
-        with lock:
-            output_frame = frame.copy()
-            
-        # Yield the frame in byte format
-        ret, buffer = cv2.imencode('.jpg', output_frame)
+        # Encode the frame with optimized JPEG compression (75% quality for ultra-low latency)
+        ret, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
         if not ret:
             continue
         frame_bytes = buffer.tobytes()

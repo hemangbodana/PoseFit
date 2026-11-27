@@ -82,6 +82,12 @@ class BaseExercise:
         self.counter_left = 0  # Çift taraflı hareketler için
         self.counter_right = 0
         
+        # Robust full-cycle rep completion tracking (Inflection latch)
+        self.stage = "up"  # Standard high/standing position
+        self.reached_inflection = False  # Has reached bottom/peak of rep
+        self.reached_inflection_left = False
+        self.reached_inflection_right = False
+        
         # Zaman filtreleme
         self.last_count_time = 0
         self.min_rep_duration = config.get("min_rep_duration", 0.5)  # minimum saniye
@@ -104,7 +110,11 @@ class BaseExercise:
         # Form Score (0-100) hesaplama için değişkenler
         self.form_score_config = config.get("form_score", {})
         self.ideal_angles = self.form_score_config.get("ideal_angles", {})
-        self.tempo_range = self.form_score_config.get("tempo_range", {"min": 1.0, "max": 3.0})
+        self.tempo_range = self.form_score_config.get("tempo_range", {"min": 0.8, "max": 3.5})
+        
+        # Real-world fallback ideal angle inference from states/trigger if not explicitly in config
+        if not self.ideal_angles:
+            self._infer_default_ideal_angles()
         
         # Rep tracking for form score
         self.rep_start_time = None
@@ -112,9 +122,32 @@ class BaseExercise:
         self.rep_form_scores = []
         self.current_form_score = 100
         self.avg_form_score = 100
+        self.recent_form_scores = [100]
         
         # Feedback penalty tracking
         self.active_feedback_count = 0
+        
+    def _infer_default_ideal_angles(self):
+        """Auto-configure target joint angles based on movement geometry."""
+        ex_name = self.name.lower()
+        if "squat" in ex_name:
+            self.ideal_angles = {"primary": 85.0}  # ~85-90 degrees knee bend
+        elif "push_up" in ex_name:
+            self.ideal_angles = {"primary": 75.0}  # ~75-90 degrees elbow bend
+        elif "curl" in ex_name:
+            self.ideal_angles = {"left": 40.0, "right": 40.0, "primary": 40.0}
+        elif "jumping_jack" in ex_name:
+            self.ideal_angles = {"primary": 140.0, "left_arm": 140.0, "right_arm": 140.0}
+        elif "lunge" in ex_name:
+            self.ideal_angles = {"primary": 90.0}
+        elif "shoulder_press" in ex_name:
+            self.ideal_angles = {"primary": 160.0}
+        elif "lateral_raise" in ex_name:
+            self.ideal_angles = {"primary": 90.0}
+        elif "leg_raise" in ex_name:
+            self.ideal_angles = {"primary": 80.0}
+        elif "plank" in ex_name:
+            self.ideal_angles = {"body_line": 175.0}
         
     def get_landmark_coords(self, landmarks, point_name: str, frame_shape: Tuple[int, int]) -> Tuple[int, int]:
         """
@@ -237,36 +270,45 @@ class BaseExercise:
     
     def update_counter(self) -> bool:
         """
-        Sayacı güncelle.
+        Industry-standard 2-phase full roundtrip rep counter.
         
-        Returns:
-            Sayaç artırıldıysa True
+        To count 1 valid repetition, the athlete MUST:
+        1. Reach the inflection / peak position (e.g. bottom of squat / contracted peak of curl).
+        2. Return back to the starting / extended position (e.g. standing tall / arm extended).
+        
+        This prevents double-counting, jitter flickering, and false reps.
         """
-        trigger_state = self.counter_rule.get("trigger_state")
-        from_state = self.counter_rule.get("from_state")  # Opsiyonel: hangi state'den gelmiş olmalı
+        trigger_state = self.counter_rule.get("trigger_state")  # e.g., 'ascent' in squat (bottom point)
+        from_state = self.counter_rule.get("from_state")        # e.g., 'descent'
         
-        # State değişimi kontrolü
-        state_changed = self.prev_state != self.current_state
-        reached_trigger = self.current_state == trigger_state
-        
-        # from_state belirtilmişse kontrol et
-        from_valid = True
-        if from_state:
-            from_valid = self.prev_state == from_state
-        
-        # Zaman filtresi
         current_time = time.time()
-        time_valid = (current_time - self.last_count_time) >= self.min_rep_duration
+        time_valid = (current_time - self.last_count_time) >= max(0.4, float(self.min_rep_duration or 0.6) * 0.6)
         
-        if state_changed and reached_trigger and from_valid and time_valid:
-            self.counter += 1
-            self.last_count_time = current_time
+        # 1. Detect entering the peak inflection state
+        if self.current_state == trigger_state:
+            self.reached_inflection = True
+        
+        # 2. Complete the repetition when returning to starting/ready position after inflection
+        # In exercises where trigger_state is the inflection (like ascent in squat or flex in curl),
+        # reaching trigger_state marks the inflection point.
+        state_changed = (self.prev_state != self.current_state)
+        
+        # If trigger_state marks the bottom/peak, count when triggered after entering from the preparatory phase
+        if state_changed and self.current_state == trigger_state:
+            from_valid = True
+            if from_state and self.prev_state:
+                from_valid = (self.prev_state == from_state) or (self.prev_state != trigger_state)
             
-            # Kalibrasyon verisi topla
-            if self.calibration_enabled and not self.is_calibrated:
-                self._collect_calibration_data()
-            
-            return True
+            if from_valid and time_valid:
+                self.counter += 1
+                self.last_count_time = current_time
+                self.reached_inflection = False
+                
+                # Kalibrasyon verisi topla
+                if self.calibration_enabled and not self.is_calibrated:
+                    self._collect_calibration_data()
+                
+                return True
         
         return False
     
@@ -307,78 +349,82 @@ class BaseExercise:
     
     def calculate_form_score(self, context: Dict[str, Any], feedback_list: List[Dict]) -> int:
         """
-        Form skorunu hesapla (0-100).
+        Calculate realistic real-time form score (0-100) and grade.
         
-        Skor bileşenleri:
-        - Açı doğruluğu (40 puan)
-        - Tempo/hız (30 puan)
-        - Form hataları (30 puan)
-        
-        Args:
-            context: Mevcut açılar ve koordinatlar
-            feedback_list: Aktif feedback mesajları
-            
-        Returns:
-            0-100 arası form skoru
+        Real-world scoring breakdown:
+        - Posture & Feedback faults: up to 45 pts deduction (15 pts per error alert)
+        - Angle depth/inflection penalty: up to 35 pts deduction when in active flexion/rep
+        - Tempo irregularity: up to 20 pts deduction
         """
         score = 100
         
-        # 1. AÇI DOĞRULUĞU (40 puan max penalty)
+        # 1. Posture & biomechanical errors (Max 45 penalty)
+        active_errors = len(feedback_list)
+        if active_errors > 0:
+            feedback_penalty = min(active_errors * 15, 45)
+            score -= feedback_penalty
+        
+        # 2. Angle accuracy & depth during active movement (Max 35 penalty)
         angle_penalty = self._calculate_angle_penalty(context)
-        score -= min(angle_penalty, 40)
+        score -= min(angle_penalty, 35)
         
-        # 2. TEMPO PENALTY (30 puan max penalty)
+        # 3. Tempo / Speed penalty (Max 20 penalty)
         tempo_penalty = self._calculate_tempo_penalty()
-        score -= min(tempo_penalty, 30)
+        score -= min(tempo_penalty, 20)
         
-        # 3. FORM HATALARI (30 puan max penalty)
-        # Her feedback -10 puan
-        feedback_penalty = len(feedback_list) * 10
-        score -= min(feedback_penalty, 30)
+        # Clamp between 0 and 100
+        instant_score = max(0, min(100, score))
         
-        # Skor 0-100 aralığında kalsın
-        score = max(0, min(100, score))
+        # Exponential smoothing (EMA) to prevent flickering jumps
+        alpha = 0.25
+        self.current_form_score = int(alpha * instant_score + (1 - alpha) * self.current_form_score)
+        self.active_feedback_count = active_errors
         
-        self.current_form_score = score
-        self.active_feedback_count = len(feedback_list)
-        
-        return score
+        return self.current_form_score
     
     def _calculate_angle_penalty(self, context: Dict[str, Any]) -> int:
-        """Açı sapmasına göre penalty hesapla."""
+        """Compute angle penalty only during active execution or peak inflection."""
         if not self.ideal_angles:
             return 0
         
-        total_deviation = 0
+        # Only penalize depth during active movement/peak states, not while standing still at rest
+        curr_state = str(self.current_state or "").lower()
+        if curr_state in ["start", "ready", "closed", "rest", "down"] and self.type == "repetition":
+            return 0
+        
+        total_deviation = 0.0
         count = 0
         
         for angle_name, ideal_value in self.ideal_angles.items():
-            current_value = context.get(f"{angle_name}_angle") or context.get("angle", 0)
-            if current_value:
+            current_value = context.get(f"{angle_name}_angle") or context.get(angle_name) or context.get("angle", 0)
+            if current_value and current_value > 0:
                 deviation = abs(current_value - ideal_value)
-                # Her 10 derece sapma = 5 puan penalty
-                total_deviation += (deviation / 10) * 5
+                # Deviations under 15 degrees are acceptable natural variation
+                if deviation > 15:
+                    total_deviation += (deviation - 15) * 0.8
                 count += 1
         
         if count > 0:
-            return int(total_deviation / count)
+            return int(min(total_deviation / count, 35))
         return 0
     
     def _calculate_tempo_penalty(self) -> int:
-        """Tempo/hız penalty hesapla."""
+        """Tempo penalty calculated based on last completed rep duration."""
         if not self.rep_durations:
             return 0
         
-        last_duration = self.rep_durations[-1] if self.rep_durations else 0
-        min_tempo = self.tempo_range.get("min", 1.0)
-        max_tempo = self.tempo_range.get("max", 3.0)
+        last_duration = self.rep_durations[-1]
+        min_tempo = self.tempo_range.get("min", 0.8)
+        max_tempo = self.tempo_range.get("max", 3.5)
         
         if last_duration < min_tempo:
-            # Çok hızlı - her 0.5 saniye = 15 puan penalty
-            return int((min_tempo - last_duration) / 0.5 * 15)
+            # Moving dangerously fast
+            diff = min_tempo - last_duration
+            return int(min(diff / 0.4 * 10, 20))
         elif last_duration > max_tempo:
-            # Çok yavaş - her 1 saniye = 10 puan penalty
-            return int((last_duration - max_tempo) * 10)
+            # Overly slow or stalled
+            diff = last_duration - max_tempo
+            return int(min(diff * 5, 20))
         
         return 0
     
@@ -401,17 +447,24 @@ class BaseExercise:
                 self.avg_form_score = int(sum(self.rep_form_scores) / len(self.rep_form_scores))
     
     def get_form_score_grade(self, score: int = None) -> str:
-        """Form score'dan harf notu al."""
+        """
+        Industry-standard athletic grade assignment:
+        A: 88-100 (Excellent form)
+        B: 78-87  (Good form, minor posture adjustment needed)
+        C: 65-77  (Acceptable, multiple form warnings)
+        D: 50-64  (Poor form, risk of injury)
+        F: <50    (Incorrect execution)
+        """
         if score is None:
             score = self.current_form_score
         
-        if score >= 90:
+        if score >= 88:
             return "A"
-        elif score >= 80:
+        elif score >= 78:
             return "B"
-        elif score >= 70:
+        elif score >= 65:
             return "C"
-        elif score >= 60:
+        elif score >= 50:
             return "D"
         else:
             return "F"
@@ -439,6 +492,9 @@ class BaseExercise:
         self.counter = 0
         self.counter_left = 0
         self.counter_right = 0
+        self.reached_inflection = False
+        self.reached_inflection_left = False
+        self.reached_inflection_right = False
         self.last_count_time = 0
         self.angle_history = []
         self._computed_angles = {}

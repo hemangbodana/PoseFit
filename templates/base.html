@@ -3,27 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PoseFit | AI-Powered Fitness</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <title>PoseFit | AI-Powered Fitness Coach</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/posefit.css') }}">
     {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% if active_page == 'home' %}light-theme{% endif %}">
     <nav class="navbar">
         <div class="nav-container">
             <a href="/" class="brand-logo">
-                <i class="fa-solid fa-wave-square"></i> POSEFIT
+                <span class="logo-badge">P</span> POSEFIT<span class="brand-ext">.CV</span>
             </a>
             <div class="nav-links">
                 <a href="/" class="{% if active_page == 'home' %}active{% endif %}">Home</a>
-                <a href="/workout" class="{% if active_page == 'workout' %}active{% endif %}">Live Trainer</a>
-                <a href="/exercise_library" class="{% if active_page == 'exercises' %}active{% endif %}">Exercises</a>
+                <a href="/workout" class="{% if active_page == 'workout' %}active{% endif %}">Exercises</a>
                 <a href="/video_analysis" class="{% if active_page == 'analysis' %}active{% endif %}">Video Analysis</a>
                 <a href="/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Progress</a>
             </div>
             <div class="nav-actions">
-                <a href="/workout" class="btn btn-primary">Start Workout</a>
+                <a href="/workout" class="btn btn-primary nav-start-btn"><i class="fa-solid fa-play"></i> Start Workout</a>
             </div>
             <div class="mobile-menu-btn">
                 <i class="fa-solid fa-bars"></i>
@@ -38,24 +39,28 @@
     <footer class="footer">
         <div class="footer-content">
             <div class="footer-brand">
-                <h3>POSEFIT</h3>
-                <p>AI-Powered Fitness. Smarter Movement.</p>
+                <span class="logo-badge">P</span> POSEFIT<span class="brand-ext">.CV</span>
+                <p>AI-Powered Fitness. Smarter Movement & Zero Cloud Latency.</p>
             </div>
             <div class="footer-links">
                 <a href="/">Home</a>
-                <a href="/workout">Workout</a>
+                <a href="/workout">Exercises</a>
+                <a href="/video_analysis">Video Analysis</a>
                 <a href="/dashboard">Progress</a>
             </div>
         </div>
         <div class="footer-bottom">
-            <p>&copy; 2026 PoseFit. All rights reserved.</p>
+            <p>&copy; 2026 PoseFit.CV. Real-time Computer Vision Fitness Coach.</p>
         </div>
     </footer>
 
     <script>
-        document.querySelector('.mobile-menu-btn').addEventListener('click', () => {
-            document.querySelector('.nav-links').classList.toggle('active');
-        });
+        const menuBtn = document.querySelector('.mobile-menu-btn');
+        if (menuBtn) {
+            menuBtn.addEventListener('click', () => {
+                document.querySelector('.nav-links').classList.toggle('active');
+            });
+        }
     </script>
     {% block scripts %}{% endblock %}
 </body>

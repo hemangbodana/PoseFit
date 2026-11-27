@@ -261,10 +261,10 @@ document.addEventListener('DOMContentLoaded', function() {
             .catch(error => console.error('Error:', error));
     }
     
-    // Status checking loop
+    // Status checking loop with fast 100ms interval for responsive HUD
     function startStatusCheck() {
         if (statusCheckInterval) clearInterval(statusCheckInterval);
-        statusCheckInterval = setInterval(checkStatus, 300);
+        statusCheckInterval = setInterval(checkStatus, 100);
     }
     
     function stopStatusCheck() {
@@ -295,6 +295,18 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     if (data.feedback && feedbackText) {
                         feedbackText.textContent = data.feedback;
+                        const feedbackPanel = document.getElementById('feedback-panel');
+                        if (feedbackPanel) {
+                            if (data.has_wrong_pose || data.wrong_pose || (data.form_score !== undefined && data.form_score < 75)) {
+                                feedbackPanel.style.background = 'rgba(239, 68, 68, 0.2)';
+                                feedbackPanel.style.borderColor = '#ef4444';
+                                feedbackPanel.style.color = '#fca5a5';
+                            } else {
+                                feedbackPanel.style.background = 'rgba(16, 185, 129, 0.15)';
+                                feedbackPanel.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+                                feedbackPanel.style.color = 'var(--text-primary)';
+                            }
+                        }
                     }
 
                     // Trigger beep alert if wrong pose detected

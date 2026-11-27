@@ -5,74 +5,229 @@
 {% endblock %}
 
 {% block content %}
-<section class="hero">
-    <div class="hero-content">
-        <div class="badge badge-success mb-4" style="margin-bottom: 1rem; display: inline-block;">Now Live</div>
-        <h1 class="hero-title">Your AI Fitness Coach</h1>
-        <p class="hero-subtitle">PoseFit uses advanced computer vision to analyze your movement, count reps, and provide real-time form feedback. No equipment needed.</p>
-        <div class="hero-cta">
-            <a href="/workout" class="btn btn-primary btn-lg"><i class="fa-solid fa-play"></i> Start Workout</a>
-            <a href="/video_analysis" class="btn btn-secondary btn-lg"><i class="fa-solid fa-video"></i> Analyze Video</a>
-        </div>
-        <div class="hero-stats">
-            <div class="stat-item">
-                <i class="fa-solid fa-dumbbell"></i>
-                <span>15+ Exercises</span>
+<div class="landing-page">
+    <!-- HERO SECTION -->
+    <section class="hero-clean">
+        <div class="hero-left">
+            <div class="tag-pill">
+                <span class="pulsing-dot"></span> AI-POWERED FITNESS ASSISTANT
             </div>
-            <div class="stat-item">
-                <i class="fa-solid fa-bolt"></i>
-                <span>Real-time Feedback</span>
+            
+            <h1 class="hero-headline">
+                Your Personal<br>
+                Fitness Coach,<br>
+                <span class="text-emerald">Powered by AI</span>
+            </h1>
+            
+            <p class="hero-description">
+                PoseFit uses computer vision and AI to track your movements, count repetitions, and give real-time form feedback — helping you exercise better, safer and smarter.
+            </p>
+            
+            <div class="hero-buttons">
+                <a href="/workout" class="btn btn-emerald btn-lg">
+                    <i class="fa-solid fa-play"></i> Start Workout <i class="fa-solid fa-arrow-right"></i>
+                </a>
             </div>
-            <div class="stat-item">
-                <i class="fa-solid fa-chart-line"></i>
-                <span>Track Progress</span>
+            
+            <div class="feature-pills-row">
+                <div class="pill-item">
+                    <div class="pill-icon"><i class="fa-solid fa-video"></i></div>
+                    <div class="pill-text">
+                        <strong>Live Tracking</strong>
+                        <span>Use your webcam for real-time analysis</span>
+                    </div>
+                </div>
+                
+                <div class="pill-item">
+                    <div class="pill-icon"><i class="fa-solid fa-clapperboard"></i></div>
+                    <div class="pill-text">
+                        <strong>Video Analysis</strong>
+                        <span>Upload pre-recorded videos</span>
+                    </div>
+                </div>
+                
+                <div class="pill-item">
+                    <div class="pill-icon"><i class="fa-solid fa-bullseye"></i></div>
+                    <div class="pill-text">
+                        <strong>Accurate Results</strong>
+                        <span>Count reps & check form score</span>
+                    </div>
+                </div>
+                
+                <div class="pill-item">
+                    <div class="pill-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                    <div class="pill-text">
+                        <strong>100% Private</strong>
+                        <span>Processed locally, no server uploads</span>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
-    <div class="hero-visual">
-        <div class="glow-circle"></div>
-        <div class="mockup-container">
-            <img src="{{ url_for('static', filename='images/landing_hero_skeleton.svg') }}" alt="Pose Tracking" class="hero-img" onerror="this.src='https://dummyimage.com/600x400/111318/39FF14&text=Pose+Tracking'">
-        </div>
-    </div>
-</section>
 
-<section class="features">
-    <div class="section-header">
-        <h2>How It Works</h2>
-        <p>Professional fitness tracking powered by AI</p>
-    </div>
-    <div class="feature-grid">
-        <div class="feature-card">
-            <div class="feature-icon"><i class="fa-solid fa-camera"></i></div>
-            <h3>1. Stream or Upload</h3>
-            <p>Use your webcam for live tracking or upload a video of your workout.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon"><i class="fa-solid fa-brain"></i></div>
-            <h3>2. AI Analysis</h3>
-            <p>Our pose estimation engine tracks your joint angles and movement patterns.</p>
-        </div>
-        <div class="feature-card">
-            <div class="feature-icon"><i class="fa-solid fa-comment-dots"></i></div>
-            <h3>3. Get Feedback</h3>
-            <p>Receive instant form corrections, rep counting, and a final grade.</p>
-        </div>
-    </div>
-</section>
+        <div class="hero-right">
+            <div class="visual-wrapper">
+                <!-- Circular/pill pastel background backdrop -->
+                <div class="pastel-backdrop"></div>
+                
+                <!-- Floating Pose Tracking Badge -->
+                <div class="floating-badge badge-tracking">
+                    <div class="badge-icon-sq"><i class="fa-solid fa-person-running"></i></div>
+                    <div>
+                        <strong>Pose Tracking</strong>
+                        <span>(33 Key Points)</span>
+                    </div>
+                </div>
 
-<section class="exercises-preview">
-    <div class="section-header">
-        <h2>Supported Exercises</h2>
-        <a href="/exercise_library" class="view-all">View Library <i class="fa-solid fa-arrow-right"></i></a>
-    </div>
-    <div class="exercise-tags">
-        <span class="tag">Squat</span>
-        <span class="tag">Push Up</span>
-        <span class="tag">Bicep Curl</span>
-        <span class="tag">Lunge</span>
-        <span class="tag">Plank</span>
-        <span class="tag">Shoulder Press</span>
-    </div>
-</section>
+                <!-- Main Athletic Trainer Graphic -->
+                <div class="trainer-graphic-box">
+                    <svg viewBox="0 0 500 500" class="pose-svg-art" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="skeletonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#10B981" />
+                                <stop offset="50%" stop-color="#34D399" />
+                                <stop offset="100%" stop-color="#FBBF24" />
+                            </linearGradient>
+                            <filter id="glow">
+                                <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                                <feMerge>
+                                    <feMergeNode in="coloredBlur"/>
+                                    <feMergeNode in="SourceGraphic"/>
+                                </feMerge>
+                            </filter>
+                        </defs>
+                        <!-- Stylized Squat Athlete Silhouette -->
+                        <path d="M 230 110 C 245 110 255 125 250 145 C 240 170 230 190 220 220 C 205 260 170 290 150 310 C 140 320 120 330 140 350 C 155 365 190 350 220 330 C 240 315 260 300 270 340 C 280 375 290 420 260 435 C 245 440 230 445 220 450 L 310 450 C 320 445 320 420 310 370 C 300 320 280 270 275 230 C 270 190 320 180 360 180 C 375 180 390 185 400 190 L 390 170 C 370 160 320 160 290 165 C 270 168 250 145 240 120 Z" fill="#1E293B" opacity="0.92" />
+                        
+                        <!-- Pose Skeleton Overlay -->
+                        <g filter="url(#glow)">
+                            <!-- Torso & Arms -->
+                            <line x1="260" y1="180" x2="330" y2="185" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
+                            <line x1="330" y1="185" x2="400" y2="190" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
+                            <line x1="260" y1="180" x2="200" y2="300" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
+                            <!-- Legs & Squat Knees -->
+                            <line x1="200" y1="300" x2="275" y2="330" stroke="url(#skeletonGrad)" stroke-width="6" stroke-linecap="round" />
+                            <line x1="275" y1="330" x2="260" y2="440" stroke="url(#skeletonGrad)" stroke-width="6" stroke-linecap="round" />
+                            
+                            <!-- Keypoints -->
+                            <circle cx="260" cy="180" r="7" fill="#34D399" stroke="#fff" stroke-width="2.5" />
+                            <circle cx="330" cy="185" r="7" fill="#FBBF24" stroke="#fff" stroke-width="2.5" />
+                            <circle cx="400" cy="190" r="6" fill="#FBBF24" stroke="#fff" stroke-width="2.5" />
+                            <circle cx="200" cy="300" r="8" fill="#10B981" stroke="#fff" stroke-width="3" />
+                            <circle cx="275" cy="330" r="8" fill="#34D399" stroke="#fff" stroke-width="3" />
+                            <circle cx="260" cy="440" r="7" fill="#10B981" stroke="#fff" stroke-width="2.5" />
+                        </g>
+                    </svg>
+                </div>
+
+                <!-- Floating HUD Metric Card -->
+                <div class="floating-hud-card">
+                    <div class="hud-metric-row">
+                        <div class="metric-icon-circle"><i class="fa-solid fa-arrows-rotate"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Repetitions</span>
+                            <div class="metric-val-wrap">
+                                <span class="val-big">7</span> <span class="val-total">/ 10</span>
+                            </div>
+                            <div class="progress-bar-wrap">
+                                <div class="progress-fill" style="width: 70%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hud-divider"></div>
+
+                    <div class="hud-metric-row">
+                        <div class="metric-icon-circle"><i class="fa-regular fa-star"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Form Score</span>
+                            <div class="score-grade-wrap">
+                                <div class="score-num"><strong>92</strong> <span class="denom">/ 100</span></div>
+                                <div class="grade-pill-tag">
+                                    <span class="grade-letter">A</span>
+                                    <span class="grade-text">Excellent</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hud-divider"></div>
+
+                    <div class="hud-metric-row">
+                        <div class="metric-icon-circle"><i class="fa-solid fa-expand"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Exercise State</span>
+                            <div class="state-row">
+                                <span class="state-name">Squat</span>
+                                <span class="state-pill">Good Form</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SUPPORTED EXERCISES GRID -->
+    <section class="supported-section">
+        <div class="section-badge-center">SUPPORTED EXERCISES</div>
+        <h2 class="section-title-center">Track a Wide Range of Exercises</h2>
+        <p class="section-desc-center">From basic movements to advanced routines — choose from a variety of exercises targeting different muscle groups.</p>
+        
+        <div class="exercise-cards-strip">
+            <a href="/workout?exercise=bicep_curl" class="exercise-tile">
+                <div class="tile-icon icon-bicep"><i class="fa-solid fa-dumbbell"></i></div>
+                <div class="tile-info">
+                    <h4>Bicep Curl</h4>
+                    <span class="tile-meta">Arms • Reps</span>
+                    <span class="difficulty-tag beginner">Beginner</span>
+                </div>
+            </a>
+
+            <a href="/workout?exercise=squat" class="exercise-tile active-card">
+                <div class="tile-icon icon-squat"><i class="fa-solid fa-person-running"></i></div>
+                <div class="tile-info">
+                    <h4>Squat</h4>
+                    <span class="tile-meta">Legs • Reps</span>
+                    <span class="difficulty-tag beginner">Beginner</span>
+                </div>
+            </a>
+
+            <a href="/workout?exercise=push_up" class="exercise-tile">
+                <div class="tile-icon icon-pushup"><i class="fa-solid fa-person-praying"></i></div>
+                <div class="tile-info">
+                    <h4>Push Up</h4>
+                    <span class="tile-meta">Chest • Reps</span>
+                    <span class="difficulty-tag beginner">Beginner</span>
+                </div>
+            </a>
+
+            <a href="/workout?exercise=plank" class="exercise-tile">
+                <div class="tile-icon icon-plank"><i class="fa-solid fa-shield"></i></div>
+                <div class="tile-info">
+                    <h4>Plank</h4>
+                    <span class="tile-meta">Core • Hold</span>
+                    <span class="difficulty-tag intermediate">Intermediate</span>
+                </div>
+            </a>
+
+            <a href="/workout?exercise=lunge" class="exercise-tile">
+                <div class="tile-icon icon-lunge"><i class="fa-solid fa-person-walking"></i></div>
+                <div class="tile-info">
+                    <h4>Lunge</h4>
+                    <span class="tile-meta">Legs • Reps</span>
+                    <span class="difficulty-tag intermediate">Intermediate</span>
+                </div>
+            </a>
+
+            <a href="/workout?exercise=mountain_climber" class="exercise-tile">
+                <div class="tile-icon icon-climber"><i class="fa-solid fa-person-hiking"></i></div>
+                <div class="tile-info">
+                    <h4>Mountain Climber</h4>
+                    <span class="tile-meta">Full Body • Reps</span>
+                    <span class="difficulty-tag intermediate">Intermediate</span>
+                </div>
+            </a>
+        </div>
+    </section>
+</div>
 {% endblock %}
