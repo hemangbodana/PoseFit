@@ -65,6 +65,7 @@ app.secret_key = 'fitness_trainer_secret_key'  # Required for sessions
 
 # Global variables
 camera = None
+camera_active = False
 output_frame = None
 lock = threading.Lock()
 exercise_running = False
@@ -145,111 +146,120 @@ def get_pose_estimator():
 def generate_frames():
     global output_frame, lock, exercise_running, exercise_engine
     global exercise_goal, sets_completed, sets_goal
-    global fps_counter, fps_start_time, current_fps
+    global fps_counter, fps_start_time, current_fps, camera_active
 
+    camera_active = True
     # NO PoseEstimator here - only create when exercise starts
     pose_estimator = None
 
     # Initialize camera when video feed starts
     if not initialize_camera():
         print("[ERROR] Camera initialization failed. Exiting frame generation.")
+        camera_active = False
         return
 
-    while True:
-        cam = camera
-        if cam is None or not cam.isOpened():
-            cam = initialize_camera()
-            if cam is None:
-                # Generate a clean status standby frame instead of crashing
-                blank_frame = np.zeros((480, 640, 3), dtype=np.uint8)
-                cv2.putText(blank_frame, "Camera Offline. Retrying...", (140, 240),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 165, 255), 2)
-                ret, buffer = cv2.imencode('.jpg', blank_frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
-                if ret:
-                    yield (b'--frame\r\n'
-                           b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
-                time.sleep(0.3)
+    try:
+        while camera_active:
+            cam = camera
+            if cam is None or not cam.isOpened():
+                if not camera_active:
+                    break
+                cam = initialize_camera()
+                if cam is None:
+                    # Generate a clean status standby frame instead of crashing
+                    blank_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+                    cv2.putText(blank_frame, "Camera Offline. Retrying...", (140, 240),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 165, 255), 2)
+                    ret, buffer = cv2.imencode('.jpg', blank_frame, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                    if ret:
+                        yield (b'--frame\r\n'
+                               b'Content-Type: image/jpeg\r\n\r\n' + buffer.tobytes() + b'\r\n')
+                    time.sleep(0.3)
+                    continue
+
+            try:
+                success, frame = cam.read()
+            except Exception as e:
+                logger.warning(f"Exception during cam.read(): {e}")
+                success = False
+
+            if not success or frame is None:
+                time.sleep(0.05)
                 continue
 
-        try:
-            success, frame = cam.read()
-        except Exception as e:
-            logger.warning(f"Exception during cam.read(): {e}")
-            success = False
+            # FPS calculation
+            fps_counter += 1
+            elapsed = time.time() - fps_start_time
+            if elapsed >= 1.0:
+                current_fps = fps_counter / elapsed
+                fps_counter = 0
+                fps_start_time = time.time()
 
-        if not success or frame is None:
-            time.sleep(0.05)
-            continue
+            # Only process frames if an exercise is running
+            try:
+                if exercise_running and exercise_engine and exercise_engine.exercise:
+                    # Lazy load pose estimator only when needed
+                    if pose_estimator is None:
+                        pose_estimator = get_pose_estimator()
 
-        # FPS calculation
-        fps_counter += 1
-        elapsed = time.time() - fps_start_time
-        if elapsed >= 1.0:
-            current_fps = fps_counter / elapsed
-            fps_counter = 0
-            fps_start_time = time.time()
+                    # Process with pose estimation
+                    results = pose_estimator.estimate_pose(frame, exercise_engine.exercise_name)
 
-        # Only process frames if an exercise is running
-        try:
-            if exercise_running and exercise_engine and exercise_engine.exercise:
-                # Lazy load pose estimator only when needed
-                if pose_estimator is None:
-                    pose_estimator = get_pose_estimator()
+                    if results and results.pose_landmarks:
+                        # Use Exercise Engine to process frame
+                        result = exercise_engine.process_frame(frame, results.pose_landmarks.landmark)
 
-                # Process with pose estimation
-                results = pose_estimator.estimate_pose(frame, exercise_engine.exercise_name)
+                        if result and result.get("success"):
+                            # Draw status overlay
+                            exercise_engine.draw_status_overlay(frame, exercise_goal, sets_goal, sets_completed)
 
-                if results and results.pose_landmarks:
-                    # Use Exercise Engine to process frame
-                    result = exercise_engine.process_frame(frame, results.pose_landmarks.landmark)
+                            # Draw Form Score
+                            exercise_engine.draw_form_score(frame)
 
-                    if result and result.get("success"):
-                        # Draw status overlay
-                        exercise_engine.draw_status_overlay(frame, exercise_goal, sets_goal, sets_completed)
+                            # Beep alert if wrong pose is detected
+                            if getattr(exercise_engine, 'has_wrong_pose', False):
+                                trigger_backend_beep()
 
-                        # Draw Form Score
-                        exercise_engine.draw_form_score(frame)
-
-                        # Beep alert if wrong pose is detected
-                        if getattr(exercise_engine, 'has_wrong_pose', False):
-                            trigger_backend_beep()
-
-                        # Check if rep goal is reached for current set
-                        current_counter = exercise_engine.get_counter()
-                        if exercise_goal > 0 and current_counter >= (sets_completed + 1) * exercise_goal:
-                            sets_completed += 1
-                            if sets_completed >= sets_goal:
-                                avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
-                                draw_text_with_background(frame, f"GOAL REACHED! Reps: {current_counter} | Avg: {avg_score}%", 
-                                                        (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
-                                                        cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 200, 0), 2)
-                            else:
-                                draw_text_with_background(frame, f"SET {sets_completed} COMPLETE! Keep Going!", 
-                                                        (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
-                                                        cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 0, 200), 2)
-            else:
-                # Display welcome message if no exercise is running
-                cv2.putText(frame, "Select an exercise to begin", (frame.shape[1]//2 - 180, frame.shape[0]//2),
-                           cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), 1)
+                            # Check if rep goal is reached for current set
+                            current_counter = exercise_engine.get_counter()
+                            if exercise_goal > 0 and current_counter >= (sets_completed + 1) * exercise_goal:
+                                sets_completed += 1
+                                if sets_completed >= sets_goal:
+                                    avg_score = exercise_engine.exercise.avg_form_score if exercise_engine.exercise else 0
+                                    draw_text_with_background(frame, f"GOAL REACHED! Reps: {current_counter} | Avg: {avg_score}%", 
+                                                            (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
+                                                            cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 200, 0), 2)
+                                else:
+                                    draw_text_with_background(frame, f"SET {sets_completed} COMPLETE! Keep Going!", 
+                                                            (max(20, frame.shape[1]//2 - 180), frame.shape[0]//2),
+                                                            cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), (0, 0, 200), 2)
+                else:
+                    # Display welcome message if no exercise is running
+                    cv2.putText(frame, "Select an exercise to begin", (frame.shape[1]//2 - 180, frame.shape[0]//2),
+                               cv2.FONT_HERSHEY_DUPLEX, 0.8, (255, 255, 255), 1)
                 
-                # Show available exercises
-                exercises = get_available_exercises()
-                cv2.putText(frame, f"Available: {len(exercises)} exercises", (frame.shape[1]//2 - 120, frame.shape[0]//2 + 40),
-                           cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 200, 200), 1)
-        except Exception as e:
-            logger.error(f"Error in frame processing: {e}")
+                    # Show available exercises
+                    exercises = get_available_exercises()
+                    cv2.putText(frame, f"Available: {len(exercises)} exercises", (frame.shape[1]//2 - 120, frame.shape[0]//2 + 40),
+                               cv2.FONT_HERSHEY_SIMPLEX, 0.6, (200, 200, 200), 1)
+            except Exception as e:
+                logger.error(f"Error in frame processing: {e}")
 
-        # Display FPS
-        cv2.putText(frame, f"FPS: {current_fps:.1f}", (frame.shape[1] - 90, 25),
-                   cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 1)
+            # Display FPS
+            cv2.putText(frame, f"FPS: {current_fps:.1f}", (frame.shape[1] - 90, 25),
+                       cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 0), 1)
                 
-        # Encode the frame with optimized JPEG compression (75% quality for ultra-low latency)
-        ret, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
-        if not ret:
-            continue
-        frame_bytes = buffer.tobytes()
-        yield (b'--frame\r\n'
-               b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
+            # Encode the frame with optimized JPEG compression (75% quality for ultra-low latency)
+            ret, buffer = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            if not ret:
+                continue
+            frame_bytes = buffer.tobytes()
+            yield (b'--frame\r\n'
+                   b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
+    finally:
+        camera_active = False
+        release_camera()
+        logger.info("Stream ended, camera released.")
 
 @app.route('/')
 def index():
@@ -316,7 +326,8 @@ def video_feed():
 @app.route('/stop_camera', methods=['POST'])
 def stop_camera():
     """Stop and release camera"""
-    global exercise_running
+    global exercise_running, camera_active
+    camera_active = False
     exercise_running = False
     release_camera()
     logger.info("Camera stopped and released")

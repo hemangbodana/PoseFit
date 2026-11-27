@@ -245,7 +245,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     function stopWorkout() {
-        if (!workoutRunning) return;
+        if (!workoutRunning) {
+            stopCamera();
+            return;
+        }
         
         fetch('/stop_exercise', { method: 'POST' })
             .then(response => response.json())
@@ -256,7 +259,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if(exerciseSelect) exerciseSelect.disabled = false;
                 
                 stopStatusCheck();
-                if(feedbackText) feedbackText.textContent = 'Workout completed. Great job!';
+                stopCamera();
+                if(feedbackText) feedbackText.textContent = 'Workout completed. Camera stopped.';
             })
             .catch(error => console.error('Error:', error));
     }
@@ -321,12 +325,19 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     // Stop camera when leaving page
-    window.addEventListener('beforeunload', () => {
+    function cleanupOnLeave() {
+        if (videoElement) {
+            videoElement.src = '';
+        }
         if (cameraStarted) {
             navigator.sendBeacon('/stop_camera');
+            cameraStarted = false;
         }
         if (workoutRunning) {
             navigator.sendBeacon('/stop_exercise');
+            workoutRunning = false;
         }
-    });
+    }
+    window.addEventListener('beforeunload', cleanupOnLeave);
+    window.addEventListener('pagehide', cleanupOnLeave);
 });

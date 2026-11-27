@@ -1,15 +1,15 @@
 :root {
-    --bg-color: #08090D;
-    --surface-color: #111318;
-    --surface-light: #1A1D24;
-    --primary-color: #39FF14;
-    --primary-hover: #32E612;
-    --text-primary: #FFFFFF;
-    --text-secondary: #A0AABF;
-    --border-color: #2A2E39;
-    --error-color: #FF4D4D;
-    --success-color: #00E676;
-    --warning-color: #FFEA00;
+    --bg-color: #FAFDFB;
+    --surface-color: #FFFFFF;
+    --surface-light: #F1F5F9;
+    --primary-color: #10B981;
+    --primary-hover: #059669;
+    --text-primary: #0F172A;
+    --text-secondary: #64748B;
+    --border-color: #E2E8F0;
+    --error-color: #EF4444;
+    --success-color: #10B981;
+    --warning-color: #F59E0B;
 }
 
 * {
@@ -47,12 +47,13 @@ a {
 
 /* Navigation */
 .navbar {
-    background-color: rgba(17, 19, 24, 0.95);
+    background-color: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border-color);
+    border-bottom: 1px solid #EEF2F6;
     position: sticky;
     top: 0;
     z-index: 1000;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
 .nav-container {
@@ -65,17 +66,51 @@ a {
 }
 
 .brand-logo {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: var(--text-primary);
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0F172A;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    letter-spacing: 1px;
+    letter-spacing: -0.5px;
 }
 
-.brand-logo i {
+.logo-badge {
+    background: var(--primary-color);
+    color: #FFFFFF;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+    font-weight: 900;
+}
+
+.brand-ext {
     color: var(--primary-color);
+    font-weight: 700;
+}
+
+.nav-start-btn {
+    background: var(--primary-color) !important;
+    color: #FFFFFF !important;
+    border: none;
+    border-radius: 9999px !important;
+    font-weight: 600;
+    padding: 0.65rem 1.4rem !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
+}
+
+.nav-start-btn:hover {
+    background: var(--primary-hover) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
 }
 
 .nav-links {

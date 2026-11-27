@@ -66,9 +66,9 @@
 
         <div class="hero-right">
             <div class="visual-wrapper">
-                <!-- Circular/pill pastel background backdrop -->
+                <!-- Soft pastel backdrop -->
                 <div class="pastel-backdrop"></div>
-                
+
                 <!-- Floating Pose Tracking Badge -->
                 <div class="floating-badge badge-tracking">
                     <div class="badge-icon-sq"><i class="fa-solid fa-person-running"></i></div>
@@ -78,45 +78,9 @@
                     </div>
                 </div>
 
-                <!-- Main Athletic Trainer Graphic -->
+                <!-- Generated Squatting Athlete Image -->
                 <div class="trainer-graphic-box">
-                    <svg viewBox="0 0 500 500" class="pose-svg-art" xmlns="http://www.w3.org/2000/svg">
-                        <defs>
-                            <linearGradient id="skeletonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#10B981" />
-                                <stop offset="50%" stop-color="#34D399" />
-                                <stop offset="100%" stop-color="#FBBF24" />
-                            </linearGradient>
-                            <filter id="glow">
-                                <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-                                <feMerge>
-                                    <feMergeNode in="coloredBlur"/>
-                                    <feMergeNode in="SourceGraphic"/>
-                                </feMerge>
-                            </filter>
-                        </defs>
-                        <!-- Stylized Squat Athlete Silhouette -->
-                        <path d="M 230 110 C 245 110 255 125 250 145 C 240 170 230 190 220 220 C 205 260 170 290 150 310 C 140 320 120 330 140 350 C 155 365 190 350 220 330 C 240 315 260 300 270 340 C 280 375 290 420 260 435 C 245 440 230 445 220 450 L 310 450 C 320 445 320 420 310 370 C 300 320 280 270 275 230 C 270 190 320 180 360 180 C 375 180 390 185 400 190 L 390 170 C 370 160 320 160 290 165 C 270 168 250 145 240 120 Z" fill="#1E293B" opacity="0.92" />
-                        
-                        <!-- Pose Skeleton Overlay -->
-                        <g filter="url(#glow)">
-                            <!-- Torso & Arms -->
-                            <line x1="260" y1="180" x2="330" y2="185" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
-                            <line x1="330" y1="185" x2="400" y2="190" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
-                            <line x1="260" y1="180" x2="200" y2="300" stroke="url(#skeletonGrad)" stroke-width="5" stroke-linecap="round" />
-                            <!-- Legs & Squat Knees -->
-                            <line x1="200" y1="300" x2="275" y2="330" stroke="url(#skeletonGrad)" stroke-width="6" stroke-linecap="round" />
-                            <line x1="275" y1="330" x2="260" y2="440" stroke="url(#skeletonGrad)" stroke-width="6" stroke-linecap="round" />
-                            
-                            <!-- Keypoints -->
-                            <circle cx="260" cy="180" r="7" fill="#34D399" stroke="#fff" stroke-width="2.5" />
-                            <circle cx="330" cy="185" r="7" fill="#FBBF24" stroke="#fff" stroke-width="2.5" />
-                            <circle cx="400" cy="190" r="6" fill="#FBBF24" stroke="#fff" stroke-width="2.5" />
-                            <circle cx="200" cy="300" r="8" fill="#10B981" stroke="#fff" stroke-width="3" />
-                            <circle cx="275" cy="330" r="8" fill="#34D399" stroke="#fff" stroke-width="3" />
-                            <circle cx="260" cy="440" r="7" fill="#10B981" stroke="#fff" stroke-width="2.5" />
-                        </g>
-                    </svg>
+                    <img src="{{ url_for('static', filename='images/squat_hero.jpg') }}" alt="Athlete performing squat with AI pose tracking" style="width: 92%; height: 92%; object-fit: cover; border-radius: 46% 54% 52% 48% / 44% 48% 52% 56%; box-shadow: 0 12px 32px rgba(16, 185, 129, 0.14);">
                 </div>
 
                 <!-- Floating HUD Metric Card -->
