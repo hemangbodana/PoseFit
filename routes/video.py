@@ -200,6 +200,12 @@ def _process_video_subprocess(video_id: str):
 @video_bp.route("/api/video/upload", methods=["POST"])
 def upload_video():
     """Upload workout video for biomechanical analysis with sanitization & security checks"""
+    if Config.IS_SERVERLESS:
+        return jsonify({
+            "success": False,
+            "error": "Offline video processing requires the local MediaPipe runtime (exceeds Vercel 500MB limit). Please run PoseFit locally via 'python app.py' with requirements-local.txt."
+        }), 400
+
     # Trigger background cleanup of old uploads
     threading.Thread(target=cleanup_stale_uploads, daemon=True).start()
 
