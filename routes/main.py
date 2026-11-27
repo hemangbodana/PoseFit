@@ -2,15 +2,24 @@
 Main UI and Dashboard Routes
 """
 
+import os
 import logging
 import traceback
-from flask import Blueprint, render_template, jsonify
+from flask import Blueprint, render_template, jsonify, send_from_directory
 
+from config import Config
 from db.workout_logger import WorkoutLogger
 
 logger = logging.getLogger(__name__)
 main_bp = Blueprint("main", __name__)
 workout_logger = WorkoutLogger()
+
+@main_bp.route("/static/<path:filename>")
+def serve_static(filename):
+    """Fallback static asset server for serverless environments (Vercel)"""
+    static_dir = os.path.join(Config.BASE_DIR, "static")
+    return send_from_directory(static_dir, filename)
+
 
 @main_bp.route("/")
 def index():

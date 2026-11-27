@@ -29,13 +29,22 @@ logger = logging.getLogger("PoseFit")
 
 
 def create_app(config_class=Config) -> Flask:
-    """Application factory configuring blueprints and storage"""
-    app = Flask(__name__)
+    """Application factory configuring blueprints and storage with explicit absolute static paths"""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    app = Flask(
+        __name__,
+        static_folder=os.path.join(base_dir, "static"),
+        template_folder=os.path.join(base_dir, "templates"),
+        static_url_path="/static"
+    )
     app.config.from_object(config_class)
     app.secret_key = config_class.SECRET_KEY
 
     # Ensure upload folder exists
-    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    try:
+        os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+    except Exception as e:
+        logger.warning(f"Could not create upload folder {app.config['UPLOAD_FOLDER']}: {e}")
 
     # Register modular blueprints
     app.register_blueprint(main_bp)
@@ -63,6 +72,5 @@ if __name__ == "__main__":
         host="127.0.0.1",
         port=5000,
         debug=Config.DEBUG,
-        threaded=True,
-        use_reloader=False
+        threaded=True
     )

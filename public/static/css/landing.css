@@ -1,0 +1,530 @@
+/* ==========================================================================
+   LANDING PAGE STYLES (Light & Dark Theme Compatible)
+   ========================================================================== */
+
+.landing-page {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 5rem;
+}
+
+/* HERO SECTION */
+.hero-clean {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 3.5rem;
+    align-items: center;
+    padding: 2rem 0 4rem;
+}
+
+.tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--primary-subtle);
+    color: var(--primary-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 0.35rem 0.85rem;
+    border-radius: var(--radius-full);
+    margin-bottom: 1.5rem;
+    border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.pulsing-dot {
+    width: 7px;
+    height: 7px;
+    background: var(--primary-color);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--primary-glow);
+}
+
+.hero-headline {
+    font-size: 3.25rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--text-primary);
+    letter-spacing: -1px;
+    margin-bottom: 1.5rem;
+}
+
+.text-emerald {
+    color: var(--primary-color);
+}
+
+.hero-description {
+    font-size: 1.05rem;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 2.5rem;
+    max-width: 540px;
+}
+
+.hero-buttons {
+    margin-bottom: 3.5rem;
+}
+
+.hero-buttons .btn-lg {
+    font-size: 1.05rem;
+    padding: 0.85rem 2rem;
+    border-radius: var(--radius-full);
+}
+
+/* FEATURE PILLS ROW */
+.feature-pills-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    border-top: 1px solid var(--border-color);
+    padding-top: 2rem;
+}
+
+.pill-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.pill-icon {
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary-color);
+    font-size: 1.05rem;
+    background: var(--surface-color);
+    transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.pill-item:hover .pill-icon {
+    transform: translateY(-2px);
+    border-color: var(--primary-color);
+}
+
+.pill-text strong {
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    display: block;
+    font-weight: 700;
+}
+
+.pill-text span {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    display: block;
+}
+
+/* HERO RIGHT VISUAL */
+.hero-right {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.visual-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 480px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pastel-backdrop {
+    position: absolute;
+    width: 380px;
+    height: 440px;
+    background: var(--primary-subtle);
+    border-radius: 48% 52% 60% 40% / 45% 45% 55% 55%;
+    z-index: 1;
+    transform: rotate(-3deg);
+    transition: all var(--transition-base);
+}
+
+.trainer-graphic-box {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-athlete-img {
+    width: 92%;
+    height: 92%;
+    object-fit: cover;
+    border-radius: 46% 54% 52% 48% / 44% 48% 52% 56%;
+    box-shadow: 0 12px 32px rgba(16, 185, 129, 0.14);
+    transition: all var(--transition-base);
+}
+
+/* FLOATING POSE TRACKING BADGE */
+.badge-tracking {
+    position: absolute;
+    top: 35px;
+    left: -20px;
+    background: var(--surface-color);
+    border-radius: var(--radius-md);
+    padding: 0.65rem 1rem;
+    box-shadow: var(--card-shadow);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    z-index: 5;
+    animation: floatSlow 4s ease-in-out infinite;
+    transition: all var(--transition-base);
+}
+
+@keyframes floatSlow {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+.badge-icon-sq {
+    width: 32px;
+    height: 32px;
+    background: var(--primary-subtle);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary-color);
+    font-size: 1.1rem;
+}
+
+.badge-tracking strong {
+    font-size: 0.82rem;
+    color: var(--text-primary);
+    display: block;
+}
+
+.badge-tracking span {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+}
+
+/* FLOATING HUD CARD */
+.floating-hud-card {
+    position: absolute;
+    right: -30px;
+    bottom: 20px;
+    background: var(--surface-color);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.4rem;
+    width: 250px;
+    box-shadow: var(--card-shadow-hover);
+    border: 1px solid var(--border-color);
+    z-index: 6;
+    animation: floatReverse 4.5s ease-in-out infinite;
+    transition: all var(--transition-base);
+}
+
+@keyframes floatReverse {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(8px); }
+}
+
+.hud-metric-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+}
+
+.metric-icon-circle {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--surface-light);
+    color: var(--primary-color);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.metric-details {
+    flex: 1;
+}
+
+.metric-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 0.2rem;
+}
+
+.val-big {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.val-total {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.progress-bar-wrap {
+    width: 100%;
+    height: 6px;
+    background: var(--surface-light);
+    border-radius: var(--radius-full);
+    margin-top: 0.4rem;
+    overflow: hidden;
+}
+
+.hud-divider {
+    height: 1px;
+    background: var(--border-color);
+    margin: 0.85rem 0;
+}
+
+.score-grade-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.score-num strong {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.score-num .denom {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.grade-pill-tag {
+    background: var(--primary-subtle);
+    color: var(--primary-color);
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.grade-letter {
+    font-weight: 800;
+    font-size: 0.95rem;
+}
+
+.grade-text {
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+.state-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0.2rem;
+}
+
+.state-name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.state-pill {
+    background: var(--success-subtle);
+    color: var(--success-color);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius-full);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* SUPPORTED EXERCISES SECTION */
+.supported-section {
+    padding-top: 4rem;
+    text-align: center;
+}
+
+.section-badge-center {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--primary-color);
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+}
+
+.section-title-center {
+    font-size: 2.1rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 0.6rem;
+    letter-spacing: -0.5px;
+}
+
+.section-desc-center {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    max-width: 620px;
+    margin: 0 auto 3rem;
+}
+
+.exercise-cards-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1.25rem;
+}
+
+.exercise-tile {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1.25rem 1rem;
+    text-align: center;
+    box-shadow: var(--card-shadow);
+    transition: all var(--transition-base);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.exercise-tile:hover,
+.exercise-tile.active-card {
+    border-color: var(--primary-color);
+    box-shadow: var(--card-shadow-hover);
+    transform: translateY(-3px);
+}
+
+.tile-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+}
+
+.icon-bicep { background: var(--primary-subtle); color: var(--primary-color); }
+.icon-squat { background: var(--info-subtle); color: var(--info-color); }
+.icon-pushup { background: rgba(192, 38, 211, 0.12); color: #C026D3; }
+.icon-plank { background: var(--warning-subtle); color: var(--warning-color); }
+.icon-lunge { background: rgba(22, 163, 74, 0.12); color: #16A34A; }
+.icon-climber { background: rgba(79, 70, 229, 0.12); color: #4F46E5; }
+
+.tile-info h4 {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.2rem;
+}
+
+.tile-meta {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.difficulty-tag {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-full);
+    display: inline-block;
+}
+
+.difficulty-tag.beginner {
+    background: var(--primary-subtle);
+    color: var(--primary-color);
+}
+
+.difficulty-tag.intermediate {
+    background: var(--info-subtle);
+    color: var(--info-color);
+}
+
+/* ==========================================================================
+   EXPLICIT DARK THEME HOMEPAGE REFINEMENTS
+   ========================================================================== */
+
+[data-theme="dark"] .pastel-backdrop {
+    background: radial-gradient(circle at center, rgba(16, 185, 129, 0.28) 0%, rgba(19, 27, 46, 0.75) 75%);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    box-shadow: 0 0 60px rgba(16, 185, 129, 0.2);
+}
+
+[data-theme="dark"] .hero-athlete-img {
+    border: 2px solid rgba(16, 185, 129, 0.35);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 35px rgba(16, 185, 129, 0.25);
+    filter: brightness(0.95);
+}
+
+[data-theme="dark"] .floating-hud-card,
+[data-theme="dark"] .badge-tracking {
+    background: rgba(19, 27, 46, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .pill-icon {
+    background: var(--surface-light);
+    border-color: var(--border-color);
+}
+
+[data-theme="dark"] .exercise-tile {
+    background: var(--surface-color);
+    border-color: var(--border-color);
+}
+
+[data-theme="dark"] .exercise-tile:hover,
+[data-theme="dark"] .exercise-tile.active-card {
+    border-color: var(--primary-color);
+    background: var(--surface-light);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 20px rgba(16, 185, 129, 0.2);
+}
+
+/* RESPONSIVE */
+@media (max-width: 1024px) {
+    .hero-clean {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+    .hero-description {
+        margin: 0 auto 2.5rem;
+    }
+    .feature-pills-row {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .exercise-cards-strip {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .hero-headline {
+        font-size: 2.25rem;
+    }
+    .feature-pills-row {
+        grid-template-columns: 1fr;
+    }
+    .exercise-cards-strip {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

@@ -1,6 +1,5 @@
 {
   "version": 2,
-  "buildCommand": "",
   "builds": [
     {
       "src": "api/index.py",
@@ -8,6 +7,14 @@
       "config": {
         "maxDuration": 60
       }
+    },
+    {
+      "src": "static/**",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "public/**",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
