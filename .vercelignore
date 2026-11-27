@@ -15,6 +15,10 @@ data/
 *.mkv
 *.db
 *.sqlite3
+tests/
+.git/
+.github/
+skills/
+.skills/
 test_engine.py
-patch.py
-patch2.py
+README.md

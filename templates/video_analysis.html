@@ -5,84 +5,186 @@
 {% endblock %}
 
 {% block content %}
-<div class="analysis-header">
-    <h1>Analyze Your Workout</h1>
-    <p>Upload a video of your exercise for AI-powered form tracking and rep counting.</p>
-</div>
-
-<div class="analysis-grid">
-    <div class="card upload-card">
-        <form id="upload-form" enctype="multipart/form-data">
-            <div class="upload-area" id="drop-zone">
-                <i class="fa-solid fa-cloud-arrow-up fa-3x" style="color: var(--primary-color); margin-bottom: 1rem;"></i>
-                <h3>Drag & Drop Video Here</h3>
-                <p>or</p>
-                <label for="video-upload" class="btn btn-outline" style="cursor: pointer; margin-top: 0.5rem;">
-                    Browse Files
-                </label>
-                <input type="file" id="video-upload" name="video" accept="video/mp4,video/avi,video/mov,video/webm" style="display: none;">
-                <p class="file-name mt-2" id="file-name" style="margin-top: 1rem; color: var(--text-secondary);"></p>
-            </div>
-            
-            <div class="form-group mt-4" style="margin-top: 1.5rem;">
-                <label class="form-label" for="exercise-type">Exercise Type</label>
-                <select id="exercise-type" name="exercise_type" class="form-control" required>
-                    <option value="">Select an exercise...</option>
-                </select>
-            </div>
-            
-            <button type="submit" id="analyze-btn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;" disabled>
-                Analyze Video
-            </button>
-        </form>
-
-        <div id="progress-container" class="progress-container hidden" style="display: none; margin-top: 1.5rem;">
-            <div class="progress-header">
-                <span id="progress-status">Uploading...</span>
-                <span id="progress-text">0%</span>
-            </div>
-            <div class="progress-bar-bg">
-                <div class="progress-bar-fill" id="progress-bar"></div>
-            </div>
+<div class="video-analysis-page">
+    <div class="analysis-header">
+        <div class="section-tag-pill">
+            <i class="fa-solid fa-microchip"></i> KINEMATIC POSE ENGINE
         </div>
+        <h1 class="page-title">Analyze Your Workout Video</h1>
+        <p class="page-subtitle">Upload pre-recorded exercise footage for frame-by-frame joint angle analysis, rep counting, and biomechanical form scoring.</p>
     </div>
 
-    <div class="card result-card" id="result-container" style="display: none;">
-        <h3>Analysis Results</h3>
-        
-        <div class="video-preview-container">
-            <video id="result-video" controls class="result-video" style="width: 100%; border-radius: 8px; margin-bottom: 1rem;">
-                Your browser does not support the video tag.
-            </video>
-        </div>
-        
-        <div class="results-grid">
-            <div class="result-item">
-                <span class="result-label">Exercise</span>
-                <span class="result-value" id="res-exercise">--</span>
+    <!-- Upload and Analysis Card -->
+    <div class="analysis-workspace">
+        <div class="card upload-card" id="upload-panel">
+            <form id="upload-form" enctype="multipart/form-data">
+                <!-- Dropzone Area -->
+                <div class="upload-dropzone" id="drop-zone">
+                    <div class="dropzone-idle" id="dropzone-idle">
+                        <div class="upload-icon-circle">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                        </div>
+                        <h3>Drag & drop your workout video</h3>
+                        <p class="upload-subtext">Supports MP4, MOV, AVI, WEBM (Max 100MB)</p>
+                        <div class="dropzone-divider"><span>OR</span></div>
+                        <label for="video-upload" class="btn btn-outline btn-pill">
+                            <i class="fa-solid fa-folder-open"></i> Browse Files
+                        </label>
+                    </div>
+
+                    <!-- Selected File State -->
+                    <div class="dropzone-selected" id="dropzone-selected" style="display: none;">
+                        <div class="file-chip">
+                            <div class="file-icon-box">
+                                <i class="fa-solid fa-file-video"></i>
+                            </div>
+                            <div class="file-info-col">
+                                <span class="file-chip-name" id="file-name-chip">workout.mp4</span>
+                                <span class="file-chip-meta" id="file-size-chip">14.2 MB • Video</span>
+                            </div>
+                            <button type="button" class="file-remove-btn" id="file-remove-btn" title="Remove selected file">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <input type="file" id="video-upload" name="video" accept="video/mp4,video/avi,video/mov,video/webm" style="display: none;">
+                </div>
+
+                <!-- Form Controls -->
+                <div class="form-row-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="exercise-type">Select Exercise</label>
+                        <select id="exercise-type" name="exercise_type" class="form-control" required>
+                            <option value="">Choose an exercise...</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" id="analyze-btn" class="btn btn-primary btn-lg" style="width: 100%;" disabled>
+                        <i class="fa-solid fa-bolt"></i> Start AI Analysis
+                    </button>
+                </div>
+            </form>
+
+            <!-- Inline Error Banner -->
+            <div id="error-banner" class="alert-banner alert-error" style="display: none;">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <div class="alert-content">
+                    <strong id="error-title">Analysis Failed</strong>
+                    <p id="error-detail">An unexpected error occurred during processing.</p>
+                </div>
+                <button type="button" class="alert-close-btn" id="error-close-btn">&times;</button>
             </div>
-            <div class="result-item">
-                <span class="result-label">Reps</span>
-                <span class="result-value text-highlight" id="res-reps">0</span>
-            </div>
-            <div class="result-item">
-                <span class="result-label">Form Score</span>
-                <span class="result-value" id="res-score">--</span>
-            </div>
-            <div class="result-item">
-                <span class="result-label">Grade</span>
-                <span class="result-value" id="res-grade">--</span>
+
+            <!-- Multi-Stage Progress Container -->
+            <div id="progress-container" class="progress-panel" style="display: none;">
+                <div class="progress-stages">
+                    <div class="stage-step active" id="stage-upload">
+                        <div class="stage-dot"><i class="fa-solid fa-upload"></i></div>
+                        <span>Upload</span>
+                    </div>
+                    <div class="stage-connector" id="connector-1"></div>
+                    <div class="stage-step" id="stage-process">
+                        <div class="stage-dot"><i class="fa-solid fa-person-running"></i></div>
+                        <span>Tracking</span>
+                    </div>
+                    <div class="stage-connector" id="connector-2"></div>
+                    <div class="stage-step" id="stage-render">
+                        <div class="stage-dot"><i class="fa-solid fa-chart-line"></i></div>
+                        <span>Scoring</span>
+                    </div>
+                </div>
+
+                <div class="progress-bar-wrapper">
+                    <div class="progress-info-row">
+                        <span class="progress-status-label" id="progress-status">Uploading video...</span>
+                        <span class="progress-percentage-label" id="progress-text">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progress-bar"></div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <div class="ai-feedback mt-3" style="margin-top: 1rem; padding: 1rem; background: rgba(57, 255, 20, 0.1); border-radius: 8px; border: 1px solid var(--primary-color);">
-            <i class="fa-solid fa-comment-dots" style="color: var(--primary-color);"></i>
-            <span id="res-feedback" style="margin-left: 0.5rem;">Waiting for analysis...</span>
-        </div>
+        <!-- Result Card -->
+        <div class="card result-card" id="result-container" style="display: none;">
+            <div class="result-header">
+                <div>
+                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Analysis Complete</span>
+                    <h2 class="result-title" id="res-exercise-title">Bicep Curl Report</h2>
+                </div>
+                <div class="result-header-actions">
+                    <button id="reset-btn" class="btn btn-secondary btn-pill">
+                        <i class="fa-solid fa-rotate-left"></i> Analyze Another
+                    </button>
+                </div>
+            </div>
 
-        <div class="action-buttons" style="margin-top: 1.5rem; display: flex; gap: 1rem;">
-            <a id="download-btn" href="#" class="btn btn-outline" download><i class="fa-solid fa-download"></i> Download</a>
-            <button id="reset-btn" class="btn btn-secondary">Analyze Another</button>
+            <div class="result-layout">
+                <!-- Video Section -->
+                <div class="result-video-col">
+                    <div class="video-player-frame">
+                        <video id="result-video" controls playsinline class="annotated-video">
+                            Your browser does not support HTML5 video streaming.
+                        </video>
+                    </div>
+                    <div class="video-toolbar">
+                        <a id="download-btn" href="#" class="btn btn-primary" download>
+                            <i class="fa-solid fa-download"></i> Download Annotated Video
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Metrics & AI Feedback Section -->
+                <div class="result-metrics-col">
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <span class="kpi-label">Completed Reps</span>
+                            <div class="kpi-value text-emerald" id="res-reps">0</div>
+                            <span class="kpi-subtext">Detected full ranges</span>
+                        </div>
+
+                        <div class="kpi-card">
+                            <span class="kpi-label">Form Score</span>
+                            <div class="kpi-value" id="res-score">--</div>
+                            <span class="kpi-subtext">Overall biomechanics</span>
+                        </div>
+
+                        <div class="kpi-card">
+                            <span class="kpi-label">Performance Grade</span>
+                            <div class="kpi-grade-badge" id="res-grade-badge">
+                                <span id="res-grade">--</span>
+                            </div>
+                            <span class="kpi-subtext" id="res-grade-desc">Evaluation</span>
+                        </div>
+
+                        <div class="kpi-card">
+                            <span class="kpi-label">Exercise Target</span>
+                            <div class="kpi-value kpi-small" id="res-exercise">--</div>
+                            <span class="kpi-subtext">Kinematic standard</span>
+                        </div>
+                    </div>
+
+                    <!-- AI Coach Feedback Card -->
+                    <div class="coach-feedback-card">
+                        <div class="coach-header">
+                            <div class="coach-avatar">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <h4>AI Biomechanics Coach</h4>
+                                <span class="coach-tag">Kinematic Observation</span>
+                            </div>
+                        </div>
+                        <div class="coach-body" id="res-feedback">
+                            Waiting for analysis...
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

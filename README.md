@@ -6,18 +6,15 @@
 
 ## ✨ Key Features
 
-- **Real-Time Webcam Tracking (30+ FPS)**: LowLow-latency pose estimation powered by MediaPipe (`model_complexity=0` Lite) with landmark smoothing and passpass-by-referenceby-reference memory optimizationmemory optimization.
+- **Real-Time Webcam Tracking (30+ FPS)**: Low-latency pose estimation powered by MediaPipe (`model_complexity=0` Lite) with landmark smoothing and pass-by-reference memory optimization.
 - **Accurate Repetition Counting**: Inflection-latch Finite State Machine (FSM) with hysteresis and debouncing prevents false double-counts and supports **Standard**, **Bilateral (Left/Right)**, and **Isometric Duration** movements.
 - **Live Form Score & Athletic Grading (A–F)**: Real-time biomechanical scoring using joint angle accuracy, tempo regularity, and posture fault deductions smoothed with an Exponential Moving Average (EMA).
-- **Instant Error Alerts & Audio Feedback**: Prominent color-coded on-screen posture alerts (e.g., *"Knees caving in!"*, *"Go deeper into your squat!"*) paired with audio warning chimes.
-- **Pre-Recorded Video Analysis**: Upload `.mp4` / `.avi` / `.mov` workout videos for frame-by-frame pose analysis, rep counting, and form scoring with auto-downscaling to prevent memory exhaustion.
-- **SQLite Workout History**: Real-time workout metrics, sets, reps, duration, and activity streak persisted to SQLite for the analytics dashboard.
-- **Instant Error Alerts & Audio Feedback**: Prominent color-coded on-screen posture alerts (e.g., *"Knees caving in!"*, *"Go deeper into your squat!"*) paired with audio warning chimes.
+- **Instant Error Alerts & Audio Feedback**: Prominent color-coded on-screen posture alerts paired with Web Audio API warning chimes.
 - **Pre-Recorded Video Analysis**: Upload `.mp4` / `.avi` / `.mov` workout videos for frame-by-frame pose analysis, rep counting, and form scoring with auto-downscaling to prevent memory exhaustion.
 - **SQLite Workout History**: Real-time workout metrics, sets, reps, duration, and activity streak persisted to SQLite for the analytics dashboard.
 - **Cross-Platform Ready**: Fully tested and optimized on **Windows** (DirectShow, PowerShell/CMD), **macOS** (AVFoundation, Apple Silicon arm64), and **Linux** (V4L2).
-- **100% Local-First Privacy**: All video capture, pose inference, and kinematic calculations run locally on your machine.
-- **Clean Modern UI**: Unified athletic dashboard across **Home**, **Exercises**, **Video Analysis**, and **Progress** pages.
+- **Vercel Cloud Deployment Ready**: Pre-configured with `api/index.py`, `vercel.json`, and serverless storage adaptations.
+- **Clean Modern UI & Theme Engine**: Unified athletic design system with Dark / Light theme toggle across **Home**, **Live Workout**, **Exercise Library**, **Video Analysis**, and **Dashboard** pages.
 
 ---
 
@@ -38,70 +35,23 @@ All exercises are defined declaratively in `exercises/definitions/*.yaml`:
 
 - **Backend**: Python 3.10–3.12, Flask (Application Factory & Blueprints), Thread-safe OpenCV (`cv2`) MJPEG streaming
 - **Computer Vision**: MediaPipe Pose (33 3D/2D landmarks, `model_complexity=0` Lite)
-- **Kinematics & Math**: NumPy vector math, Exponential Moving Average (EMA) smoothing, YAML-driven FSM
-- **Persistence**: SQLite (`db/workouts.db`) with thread-safe connection pooling
-- **Frontend**: HTML5, CSS3, Vanilla JavaScript, Chart.js, FontAwesome
-- **Configuration & Testing**: PyYAML, automated test suite (`tests/test_engine.py`)
+- **Kinematics & Math**: NumPy 2D planar vector dot-product trigonometry matching Rust implementation
+- **Persistence**: SQLite (`db/workouts.db` or `/tmp/workouts.db` on serverless)
+- **Frontend**: HTML5, CSS3 Custom Properties (Dark/Light Mode Engine), Vanilla JavaScript, Chart.js, FontAwesome
+- **Deployment**: Vercel Serverless Function (`api/index.py`), WSGI (Gunicorn / Waitress)
 
 ---
 
-## 📁 Professional Project Structure
+## 📁 Project Structure
 
 ```text
 PoseFitP1/
+├── api/
+│   └── index.py               # Vercel serverless function entry point
 ├── app.py                     # Application factory & local development entry point
 ├── config.py                  # Centralized configuration & environment variables
-├── wsgi.py                    # Production WSGI entry point (Gunicorn / uWSGI)
-├── test_engine.py             # Root test runner alias
-├── video_processor.py         # Standalone offline video processing pipeline
-│
-├── core/                      # Core business logic & hardware drivers
-│   ├── __init__.py
-│   └── camera.py              # Thread-safe camera manager & live workout session
-│
-├── routes/                    # Modular Flask Blueprints
-│   ├── __init__.py
-│   ├── main.py                # UI routes (Landing, Dashboard, Library) & Chart API
-│   ├── live.py                # Live webcam streaming & exercise control API
-│   └── video.py               # Video upload & offline analysis API
-│
-├── db/                        # Persistence layer
-│   └── workout_logger.py      # SQLite database manager for workout history
-│
-├── exercises/                 # Declarative exercise engine
-│   ├── base_exercise.py       # Core FSM, inflection-latch rep counter, EMA form scorer
-│   ├── engine.py              # High-level ExerciseEngine & HUD overlay renderer
-│   ├── loader.py              # YAML exercise loader & config validator
-│   └── definitions/           # 18 declarative YAML exercise definitions
-│
-├── pose_estimation/           # Computer vision modules
-│   ├── estimation.py          # Optimized MediaPipe Pose estimator
-│   └── angle_calculation.py   # Vector angle calculation utilities
-│
-├── tests/                     # Automated Test Suite
-│   ├── __init__.py
-│   └── test_engine.py         # Engine & FSM unit test suite
-│
-├── static/                    # Frontend assets
-│   ├── css/                   # Stylesheets (dashboard, workout, landing)
-│   ├── js/                    # Client-side scripts (telemetry, charts, video UI)
-│   └── images/                # Reference diagrams & hero images
-│
-├── templates/                 # Jinja2 HTML templates
-├── uploads/                   # Temporary directory for uploaded and processed videos
-├── requirements.txt           # Pinned production dependencies
-└── README.md                  # Project documentation
-```
-Persistence**: SQLite (`db/workouts.db`) with thread-safe connection pooling
-- **Chart.jsautomatedtests/
----
-
-## 📁 Professional Project Structure
-
-```text
-PoseFitP1/
-├── app.py                     # Application factory & local development entry point
-├── config.py                  # Centralized configuration & environment variables
+├── vercel.json                # Vercel deployment routes and serverless configuration
+├── .vercelignore              # Deployment exclusion rules (excludes heavy assets)
 ├── wsgi.py                    # Production WSGI entry point (Gunicorn / Waitress)
 ├── test_engine.py             # Root test runner alias
 ├── video_processor.py         # Standalone offline video processing pipeline
@@ -136,13 +86,14 @@ PoseFitP1/
 │   └── test_engine.py         # Engine & FSM unit test suite
 │
 ├── static/                    # Frontend assets
-│   ├── css/                   # Stylesheets (dashboard, workout, landing)
-│   ├── js/                    # Client-side scripts (telemetry, charts, video UI)
+│   ├── css/                   # Stylesheets (posefit, dashboard, workout, landing, video)
+│   ├── js/                    # Client-side scripts (script, dashboard, video_analysis)
 │   └── images/                # Reference diagrams & hero images
 │
 ├── templates/                 # Jinja2 HTML templates
 ├── uploads/                   # Ephemeral directory for video upload processing
-├── requirements.txt           # Pinned production dependencies
+├── requirements.txt           # Lightweight production & Vercel dependencies (< 200 MB)
+├── requirements-local.txt     # Full local dependencies with MediaPipe & FFmpeg
 └── README.md                  # Project documentation
 ```
 
@@ -173,9 +124,10 @@ cd PoseFit
   ```
 
 #### 3. Install Dependencies
+For full on-device webcam and video analysis:
 ```powershell
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 ```
 
 #### 4. Run the Application
@@ -186,70 +138,69 @@ Open your browser and navigate to **`http://127.0.0.1:5000`**.
 
 #### 5. Run Automated Tests
 ```powershell
-python test_engine.py
-```
-
-#### 6. Production Server (Windows)
-```powershell
-pip install waitress
-waitress-serve --port=5000 wsgi:app
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
 ---
 
 ### 🍎 macOS & 🐧 Linux
 
-#### 1. Clone the Repository
+#### 1. Clone & Set Up Environment
 ```bash
-source .venv/bin/activate
-```
-
-### 2. Run the Application
-```bash
-python app.py
-#### 2. Create & Activate Virtual Environment
-```bash
+git clone https://github.com/hemangbodana/PoseFit.git
+cd PoseFit
 python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-#### 3. Install Dependencies
+#### 2. Install Dependencies
 ```bash
 python -m pip install --upgrade pip
+pip install -r requirements-local.txt
 ```
 
-#### 4. Run the Application
+#### 3. Run the Application
 ```bash
-python app.py # Navigate to http://127.0.0.1:5000
+python app.py
 ```
+Open your browser and navigate to **`http://127.0.0.1:5000`**.
 
-#### 5. Run Automated Tests
+#### 4. Run Automated Tests
 ```bash
-python test_engine.py
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
-#### 6. Production Server (macOS / Linux)
+#### 5. Production WSGI Server (Gunicorn)
 ```bash
 pip install gunicorn
 gunicorn wsgi:app --bind 0.0.0.0:5000 --workers 1 --threads 4
 ```
 
-### 4. Production Deployment (WSGI)
-```bash
-gunicorn wsgi:app --bind 0.0.0.0:5000 --workers 1 --threads 4
-```
-
 ---
 
-## 🗺️ Problem-Solving Roadmap
+## ⚡ Vercel Deployment Guide
 
-| Phase | Focus Area | Status | Key Deliverables |
-| :--- | :--- | :---: | :--- |
-| **Phase 1** | **Memory Consumption & Resource Leaks** | **COMPLETED** | • In-place ROI blending (eliminated full-frame copies)<br>• Video downscaling (720p cap) & even dimension enforcement<br>• MediaPipe `flags.writeable = False` pass-by-reference<br>• Explicit `pose.close()` and garbage collection hooks<br>• Subprocess concurrency semaphore queue |
-| **Phase 2** | **Project Reassembly & Database Persistence** | **COMPLETED** | • Decomposed monolithic `app.py` into modular Blueprints (`routes/main.py`, `routes/live.py`, `routes/video.py`)<br>• Centralized `config.py` and `wsgi.py` entrypoints<br>• Implemented thread-safe SQLite `WorkoutLogger` and dynamic `/dashboard_data` endpoint<br>• Created unified `tests/` integration suite<br>• Full Windows (`CAP_DSHOW`) & macOS/Linux (`CAP_AVFOUNDATION`) camera drivers |
-| **Phase 3** | **Biomechanical Kinematics & Math Precision** | **COMPLETED** | • Video timestamp-driven kinematics (`frame_count / fps`) eliminating offline duration distortion<br>• Landmark visibility gating (`visibility >= 0.4`) prevents angle spikes on limb occlusion<br>• 3D spatial vector dot product calculation with depth foreshortening mitigation<br>• Pre-compiled expression cache (`_COMPILED_EXPR_CACHE`) with sandbox blocking dangerous code |
-| **Phase 4** | **Upload Security, Storage Cleanup & Streaming** | **COMPLETED** | • `secure_filename` sanitization and file extension whitelisting (`.mp4`, `.mov`, `.avi`, `.webm`, `.mkv`)<br>• Ephemeral storage cleanup / TTL retention policy for `uploads/` (removes files > 1 hour)<br>• HTTP 206 Partial Content / byte-range streaming for seamless video seeking on iOS / Safari |
-| **Phase 5** | **Multi-Tenant Concurrency & Cloud Readiness** | **COMPLETED** | • Multi-session client token registry (`SessionRegistry` via `X-Session-ID` token header)<br>• 100% Client-side Web Audio API posture chimes (zero server terminal bell noise)<br>• Clean session lifecycle management with automatic camera and pose estimator disposal |
+### Why Did the Initial Deployment Fail?
+Vercel serverless functions enforce a strict **500 MB uncompressed package limit**. Standard Python machine learning wheels like `mediapipe` (which bundles `jax`, `jaxlib`, `opencv-contrib-python`, `scipy`, and `matplotlib`) total **1,178.02 MB**, exceeding the serverless quota.
+
+### How We Aligned PoseFit for Vercel:
+1. **Serverless Entrypoint**: Created `api/index.py` which exposes the Flask WSGI handler.
+2. **Edge Asset Routing (`vercel.json`)**: Configured Vercel's edge CDN to serve `/static` directly, bypassing function invocation overhead.
+3. **Serverless Ephemeral Storage**: Updated `config.py` and `workout_logger.py` to route writable files (`workouts.db` and video uploads) to `/tmp` in serverless environments.
+4. **Optimized Dependencies**:
+   - `requirements.txt`: Lightweight production serverless dependencies (~160 MB, well under the 500 MB limit).
+   - `requirements-local.txt`: Includes local MediaPipe and FFmpeg video transcoders for full on-device tracking.
+5. **Fluid Compute Support**: Configured `VERCEL_SUPPORT_LARGE_FUNCTIONS: 1` in `vercel.json` to allow packages up to 5 GB if using Vercel Fluid Compute.
+
+### Deploying to Vercel:
+Simply push your repository to GitHub and import it on Vercel:
+```bash
+# Deploy via Vercel CLI
+npm install -g vercel
+vercel
+```
+Or connect your GitHub repository directly in the **Vercel Dashboard**. Vercel will automatically detect `vercel.json` and deploy `api/index.py`.
+
 ---
 
 ## 👥 Authors

@@ -6,60 +6,125 @@
 
 {% block content %}
 <div class="workout-dashboard">
+    <!-- Header Bar -->
     <div class="workout-header">
-        <h1>Live AI Trainer</h1>
-        <div class="exercise-selector">
-            <select id="exercise-select" class="form-control">
-                <option value="">Loading exercises...</option>
-            </select>
-            <button id="start-btn" class="btn btn-primary"><i class="fa-solid fa-play"></i> Start</button>
-            <button id="stop-btn" class="btn btn-secondary" disabled><i class="fa-solid fa-stop"></i> Stop</button>
+        <div class="workout-header-text">
+            <div class="section-tag-pill">
+                <i class="fa-solid fa-camera"></i> REAL-TIME INFERENCE
+            </div>
+            <h1>Live AI Trainer</h1>
+            <p>Computer vision webcam pose estimation with instant repetition counting and auditory form alerts.</p>
+        </div>
+
+        <div class="workout-controls-bar card">
+            <div class="control-item">
+                <label class="control-label" for="exercise-select">Exercise</label>
+                <select id="exercise-select" class="form-control select-exercise">
+                    <option value="">Loading exercises...</option>
+                </select>
+            </div>
+
+            <div class="control-item">
+                <label class="control-label" for="reps">Target Reps</label>
+                <input type="number" id="reps" class="form-control input-reps" value="10" min="1" max="100">
+            </div>
+
+            <div class="control-buttons">
+                <button id="start-btn" class="btn btn-primary btn-action">
+                    <i class="fa-solid fa-play"></i> Start Session
+                </button>
+                <button id="stop-btn" class="btn btn-secondary btn-action" disabled>
+                    <i class="fa-solid fa-stop"></i> End Session
+                </button>
+            </div>
         </div>
     </div>
 
-    <div class="workout-main">
-        <div class="camera-section card">
-            <div class="camera-wrapper">
+    <!-- Main Grid: Video Viewport & Stats Panel -->
+    <div class="workout-main-grid">
+        <!-- Camera Viewport Card -->
+        <div class="card camera-card">
+            <div class="camera-viewport-wrapper">
+                <!-- Idle State Placeholder -->
                 <div id="video-placeholder" class="video-placeholder">
-                    <i class="fa-solid fa-video fa-3x" style="color: var(--text-secondary); margin-bottom: 1rem;"></i>
-                    <p>Click "Start Camera" to begin tracking</p>
-                    <button id="start-camera-btn" class="btn btn-outline" style="margin-top: 1rem;">Start Camera</button>
+                    <div class="placeholder-icon-ring">
+                        <i class="fa-solid fa-video"></i>
+                    </div>
+                    <h3>Webcam Tracking Inactive</h3>
+                    <p>Select your exercise above and click "Start Session" to begin real-time pose tracking.</p>
+                    <button id="start-camera-btn" class="btn btn-outline btn-pill">
+                        <i class="fa-solid fa-camera"></i> Launch Camera Only
+                    </button>
                 </div>
-                <img id="video" src="" alt="Live Pose Feed" style="display: none; width: 100%; border-radius: 8px;">
+
+                <!-- Live Stream Image -->
+                <img id="video" src="" alt="Live Pose Feed" class="live-stream-feed" style="display: none;">
+
+                <!-- Floating Video HUD Overlays -->
+                <div class="hud-top-bar" id="hud-top-bar" style="display: none;">
+                    <div class="hud-live-badge">
+                        <span class="live-indicator-dot"></span>
+                        <span class="live-text">LIVE AI</span>
+                    </div>
+
+                    <button type="button" class="hud-sound-toggle" id="sound-toggle-btn" title="Toggle Audio Form Alerts">
+                        <i class="fa-solid fa-volume-high" id="sound-icon"></i>
+                    </button>
+                </div>
             </div>
-            <div class="ai-coach-feedback" id="feedback-panel">
-                <i class="fa-solid fa-robot"></i> <span id="feedback-text">Ready. Select an exercise and start.</span>
+
+            <!-- AI Coach Real-Time Feedback Strip -->
+            <div class="ai-feedback-strip" id="feedback-panel">
+                <div class="feedback-icon-box">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <div class="feedback-text-content">
+                    <span class="feedback-title">Biomechanics Feedback</span>
+                    <span id="feedback-text" class="feedback-message">Ready. Select an exercise and click "Start Session".</span>
+                </div>
             </div>
         </div>
 
-        <div class="stats-section">
-            <div class="stat-card">
-                <div class="stat-title">Current Exercise</div>
-                <div class="stat-value text-highlight" id="current-exercise">None</div>
-            </div>
-            
-            <div class="stat-card">
-                <div class="stat-title">Repetitions</div>
-                <div class="stat-value rep-count" id="current-reps">0</div>
-                <div class="stat-sub">Target: <span id="target-reps-display">10</span></div>
+        <!-- Sidebar / HUD Statistics -->
+        <div class="stats-sidebar">
+            <!-- Reps Counter Card -->
+            <div class="card stat-card hero-stat-card">
+                <span class="stat-category">Repetitions</span>
+                <div class="reps-display-row">
+                    <span class="stat-number rep-counter-text" id="current-reps">0</span>
+                    <span class="stat-target-divider">/</span>
+                    <span class="stat-target-val" id="target-reps-display">10</span>
+                </div>
+
+                <div class="rep-progress-track">
+                    <div class="rep-progress-fill" id="rep-progress-bar" style="width: 0%;"></div>
+                </div>
             </div>
 
-            <div class="stat-card">
-                <div class="stat-title">Form Score</div>
-                <div class="stat-value form-score" id="form-score">--</div>
-                <div class="stat-sub">Grade: <span id="form-grade">--</span></div>
+            <!-- Form Score & Biomechanical Grade -->
+            <div class="stats-subgrid">
+                <div class="card stat-card">
+                    <span class="stat-category">Form Score</span>
+                    <div class="stat-number form-score-text" id="form-score">--</div>
+                    <span class="stat-footnote">Planar kinematics</span>
+                </div>
+
+                <div class="card stat-card">
+                    <span class="stat-category">Form Grade</span>
+                    <div class="stat-grade-pill" id="grade-pill-container">
+                        <span id="form-grade">--</span>
+                    </div>
+                    <span class="stat-footnote">Angle compliance</span>
+                </div>
             </div>
 
-            <div class="card config-card">
-                <h3>Workout Settings</h3>
-                <div class="form-group">
-                    <label class="form-label" for="reps">Target Reps:</label>
-                    <input type="number" id="reps" class="form-control" value="10" min="1" max="50">
-                </div>
-                <div class="form-group" style="display: none;">
-                    <label class="form-label" for="sets">Sets:</label>
-                    <input type="number" id="sets" class="form-control" value="1" min="1" max="10">
-                </div>
+            <!-- Active Exercise Details -->
+            <div class="card exercise-meta-card">
+                <span class="stat-category">Current Exercise</span>
+                <h3 class="exercise-name-highlight" id="current-exercise">None Selected</h3>
+                <p class="exercise-standards-note" id="exercise-tip">
+                    Ensure your body is fully visible in frame with proper lighting.
+                </p>
             </div>
         </div>
     </div>

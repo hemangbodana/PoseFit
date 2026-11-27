@@ -1,0 +1,5 @@
+# Full local runtime dependencies (MediaPipe, OpenCV, FFmpeg H.264 video transcoders)
+-r requirements.txt
+mediapipe>=0.10.0,<=0.10.14
+imageio>=2.31.0
+imageio-ffmpeg>=0.4.8

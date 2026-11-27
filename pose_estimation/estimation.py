@@ -1,6 +1,10 @@
 import cv2
 import gc
-import mediapipe as mp
+
+try:
+    import mediapipe as mp
+except ImportError:
+    mp = None
 
 class PoseEstimator:
     def __init__(self, static_mode=False, model_complexity=0):
@@ -9,6 +13,12 @@ class PoseEstimator:
         model_complexity=0 (Lite) provides 3x-4x lower latency and smooth 30+ FPS
         while consuming minimal memory.
         """
+        if mp is None:
+            self.pose = None
+            self.mp_drawing = None
+            self.mp_drawing_styles = None
+            return
+
         self.mp_pose = mp.solutions.pose
         self.pose = self.mp_pose.Pose(
             static_image_mode=static_mode,
@@ -48,14 +58,15 @@ class PoseEstimator:
         # Pose estimate
         results = self.pose.process(rgb_frame)
 
-        # Draw clean pose skeleton and keypoints for ALL exercises
-        if results and results.pose_landmarks:
-            self.mp_drawing.draw_landmarks(
-                frame,
-                results.pose_landmarks,
-                self.mp_pose.POSE_CONNECTIONS,
-                landmark_drawing_spec=self.mp_drawing_styles.get_default_pose_landmarks_style()
-            )
+        if not results.pose_landmarks:
+            return None
 
-        del rgb_frame
-        return results
+        # Render skeleton on the frame in place
+        self.mp_drawing.draw_landmarks(
+            frame,
+            results.pose_landmarks,
+            self.mp_pose.POSE_CONNECTIONS,
+            landmark_drawing_spec=self.mp_drawing_styles.get_default_pose_landmarks_style()
+        )
+
+        return results.pose_landmarks

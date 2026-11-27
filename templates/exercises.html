@@ -2,99 +2,289 @@
 
 {% block head %}
 <style>
-.lib-header { text-align: center; margin-bottom: 3rem; }
-.lib-categories { display: flex; justify-content: center; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
-.lib-cat-btn { background: var(--surface-color); border: 1px solid var(--border-color); padding: 0.5rem 1.5rem; border-radius: 30px; cursor: pointer; color: var(--text-primary); transition: all 0.3s; }
-.lib-cat-btn.active, .lib-cat-btn:hover { background: rgba(57, 255, 20, 0.1); border-color: var(--primary-color); color: var(--primary-color); }
-.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
-.ex-card { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; transition: transform 0.3s; }
-.ex-card:hover { transform: translateY(-5px); border-color: var(--primary-color); }
-.ex-cat { font-size: 0.8rem; color: var(--primary-color); text-transform: uppercase; margin-bottom: 0.5rem; display: block; }
-.ex-title { font-size: 1.2rem; margin-bottom: 1rem; }
-.ex-desc { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem; min-height: 40px; }
+.lib-page {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.lib-header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+}
+
+.lib-search-bar {
+    max-width: 480px;
+    margin: 0 auto 2rem;
+    position: relative;
+}
+
+.lib-search-input {
+    width: 100%;
+    padding: 0.85rem 1.25rem 0.85rem 2.85rem;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--border-color);
+    background: var(--surface-color);
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    transition: all var(--transition-fast);
+}
+
+.lib-search-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+.search-icon-pos {
+    position: absolute;
+    left: 1.15rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+}
+
+.lib-categories {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+}
+
+.lib-cat-btn {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    padding: 0.55rem 1.4rem;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: all var(--transition-fast);
+}
+
+.lib-cat-btn:hover {
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    background: var(--primary-subtle);
+}
+
+.lib-cat-btn.active {
+    background: var(--primary-gradient);
+    border-color: var(--primary-color);
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px var(--primary-glow);
+}
+
+.lib-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+}
+
+.ex-card {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--card-shadow);
+    transition: transform var(--transition-base), box-shadow var(--transition-base), border-color var(--transition-base);
+}
+
+.ex-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: var(--card-shadow-hover);
+}
+
+.ex-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.ex-cat-badge {
+    font-size: 0.75rem;
+    color: var(--primary-color);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--primary-subtle);
+    padding: 0.2rem 0.65rem;
+    border-radius: var(--radius-full);
+}
+
+.ex-difficulty {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.ex-title {
+    font-size: 1.35rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+}
+
+.ex-desc {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.55;
+    margin-bottom: 1.5rem;
+    flex-grow: 1;
+}
+
+.ex-card-actions {
+    margin-top: auto;
+    display: flex;
+    gap: 0.75rem;
+}
+
+.ex-card-actions a {
+    width: 100%;
+}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="lib-header">
-    <h1>Exercise Library</h1>
-    <p>Discover AI-tracked exercises for your workout</p>
-</div>
+<div class="lib-page">
+    <div class="lib-header">
+        <div class="section-tag-pill">
+            <i class="fa-solid fa-book-open"></i> EXERCISE REPERTOIRE
+        </div>
+        <h1 class="page-title">Exercise Library</h1>
+        <p class="page-subtitle">Standard biomechanical guidelines, target muscle groups, and real-time tracking standards for every movement.</p>
+    </div>
 
-<div class="lib-categories">
-    <button class="lib-cat-btn active" data-cat="all">All Exercises</button>
-    <button class="lib-cat-btn" data-cat="upper">Upper Body</button>
-    <button class="lib-cat-btn" data-cat="lower">Lower Body</button>
-    <button class="lib-cat-btn" data-cat="cardio">Core / Full Body</button>
-</div>
+    <!-- Search Bar -->
+    <div class="lib-search-bar">
+        <i class="fa-solid fa-magnifying-glass search-icon-pos"></i>
+        <input type="text" id="lib-search-input" class="lib-search-input" placeholder="Search exercises (e.g. Squat, Curl, Push up)...">
+    </div>
 
-<div class="lib-grid" id="library-grid">
-    <div class="text-center" style="grid-column: 1/-1;"><i class="fa-solid fa-spinner fa-spin"></i> Loading...</div>
+    <!-- Category Filters -->
+    <div class="lib-categories">
+        <button class="lib-cat-btn active" data-cat="all">All Exercises</button>
+        <button class="lib-cat-btn" data-cat="upper">Upper Body</button>
+        <button class="lib-cat-btn" data-cat="lower">Lower Body</button>
+        <button class="lib-cat-btn" data-cat="cardio">Core & Cardio</button>
+    </div>
+
+    <!-- Cards Grid -->
+    <div class="lib-grid" id="library-grid">
+        <div class="text-center" style="grid-column: 1/-1; padding: 3rem 0; color: var(--text-muted);">
+            <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+            <p style="margin-top: 0.75rem;">Loading exercise kinematics catalog...</p>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    let allCardsData = [];
+    const grid = document.getElementById('library-grid');
+    const searchInput = document.getElementById('lib-search-input');
+    const catButtons = document.querySelectorAll('.lib-cat-btn');
+
+    const categoryMap = {
+        'squat': 'lower', 'lunge': 'lower', 'side_lunge': 'lower', 'glute_bridge': 'lower', 'calf_raise': 'lower', 'deadlift': 'lower',
+        'push_up': 'upper', 'bicep_curl': 'upper', 'hammer_curl': 'upper', 'tricep_dip': 'upper', 'shoulder_press': 'upper', 'lateral_raise': 'upper',
+        'plank': 'cardio', 'jumping_jack': 'cardio', 'high_knees': 'cardio', 'mountain_climber': 'cardio', 'wall_sit': 'lower', 'leg_raise': 'cardio'
+    };
+
     fetch('/exercises')
         .then(response => response.json())
         .then(data => {
-            const grid = document.getElementById('library-grid');
             grid.innerHTML = '';
-            
             const exercisesList = data.exercises || [];
             const info = data.info || {};
-            
-            // Hardcoded categories for demo formatting
-            const categories = {
-                'squat': 'lower', 'lunge': 'lower', 'side_lunge': 'lower', 'glute_bridge': 'lower', 'calf_raise': 'lower', 'deadlift': 'lower',
-                'push_up': 'upper', 'bicep_curl': 'upper', 'hammer_curl': 'upper', 'tricep_dip': 'upper', 'shoulder_press': 'upper', 'lateral_raise': 'upper',
-                'plank': 'cardio', 'jumping_jack': 'cardio', 'high_knees': 'cardio', 'mountain_climber': 'cardio', 'wall_sit': 'lower', 'leg_raise': 'cardio'
-            };
-            
+
             if (exercisesList.length === 0) {
-                grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1;">No exercises found.</div>';
+                grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1; padding: 3rem;">No exercises found in registry.</div>';
                 return;
             }
-            
+
             exercisesList.forEach(exId => {
                 const ex = info[exId] || {};
                 const typeName = ex.name || exId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                const cat = categories[exId] || 'cardio';
-                const catName = cat === 'upper' ? 'Upper Body' : cat === 'lower' ? 'Lower Body' : 'Core / Full Body';
-                
-                const html = `
-                    <div class="ex-card" data-cat="${cat}">
-                        <span class="ex-cat">${catName}</span>
-                        <h3 class="ex-title">${typeName}</h3>
-                        <p class="ex-desc">${ex.description || 'AI tracked exercise'}</p>
-                        <a href="/workout?exercise=${exId}" class="btn btn-outline" style="width: 100%; text-align: center;">Start Workout</a>
-                    </div>
-                `;
-                grid.innerHTML += html;
-            });
-            
-            document.querySelectorAll('.lib-cat-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    document.querySelectorAll('.lib-cat-btn').forEach(b => b.classList.remove('active'));
-                    e.target.classList.add('active');
-                    const selected = e.target.getAttribute('data-cat');
-                    
-                    document.querySelectorAll('.ex-card').forEach(card => {
-                        if(selected === 'all' || card.getAttribute('data-cat') === selected) {
-                            card.style.display = 'block';
-                        } else {
-                            card.style.display = 'none';
-                        }
-                    });
+                const cat = categoryMap[exId] || 'cardio';
+                const catName = cat === 'upper' ? 'Upper Body' : cat === 'lower' ? 'Lower Body' : 'Core & Cardio';
+                const diff = ['squat', 'push_up', 'bicep_curl'].includes(exId) ? 'Beginner' : 'Intermediate';
+
+                allCardsData.push({
+                    id: exId,
+                    name: typeName,
+                    cat: cat,
+                    catName: catName,
+                    diff: diff,
+                    desc: ex.description || 'AI-tracked kinematic exercise with rep validation.'
                 });
             });
+
+            renderCards('all', '');
         })
         .catch(error => {
             console.error('Error fetching exercises:', error);
-            const grid = document.getElementById('library-grid');
-            grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1; color: var(--error-color);">Error loading exercises. Please ensure the server is running.</div>';
+            grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1; color: var(--error-color); padding: 3rem;">Failed to load exercises from local server.</div>';
         });
+
+    function renderCards(activeCat, query) {
+        grid.innerHTML = '';
+        const filtered = allCardsData.filter(item => {
+            const matchesCat = activeCat === 'all' || item.cat === activeCat;
+            const matchesSearch = !query || item.name.toLowerCase().includes(query.toLowerCase()) || item.desc.toLowerCase().includes(query.toLowerCase());
+            return matchesCat && matchesSearch;
+        });
+
+        if (filtered.length === 0) {
+            grid.innerHTML = '<div class="text-center" style="grid-column: 1/-1; padding: 3rem; color: var(--text-muted);">No exercises matching your filter.</div>';
+            return;
+        }
+
+        filtered.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'ex-card';
+            card.setAttribute('data-cat', item.cat);
+            card.innerHTML = `
+                <div class="ex-card-top">
+                    <span class="ex-cat-badge">${item.catName}</span>
+                    <span class="ex-difficulty">${item.diff}</span>
+                </div>
+                <h3 class="ex-title">${item.name}</h3>
+                <p class="ex-desc">${item.desc}</p>
+                <div class="ex-card-actions">
+                    <a href="/workout?exercise=${item.id}" class="btn btn-primary btn-pill">
+                        <i class="fa-solid fa-play"></i> Start Workout
+                    </a>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    // Category button clicks
+    catButtons.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            catButtons.forEach(b => b.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            const cat = e.currentTarget.getAttribute('data-cat');
+            renderCards(cat, searchInput ? searchInput.value.trim() : '');
+        });
+    });
+
+    // Search input listener
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            const activeBtn = document.querySelector('.lib-cat-btn.active');
+            const activeCat = activeBtn ? activeBtn.getAttribute('data-cat') : 'all';
+            renderCards(activeCat, e.target.value.trim());
+        });
+    }
 });
 </script>
 {% endblock %}

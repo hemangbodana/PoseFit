@@ -1,27 +1,71 @@
 document.addEventListener('DOMContentLoaded', function() {
+    // DOM Elements
     const dropZone = document.getElementById('drop-zone');
+    const dropzoneIdle = document.getElementById('dropzone-idle');
+    const dropzoneSelected = document.getElementById('dropzone-selected');
     const videoUpload = document.getElementById('video-upload');
-    const fileNameDisplay = document.getElementById('file-name');
+    const fileNameChip = document.getElementById('file-name-chip');
+    const fileSizeChip = document.getElementById('file-size-chip');
+    const fileRemoveBtn = document.getElementById('file-remove-btn');
     const exerciseTypeSelect = document.getElementById('exercise-type');
     const analyzeBtn = document.getElementById('analyze-btn');
     const uploadForm = document.getElementById('upload-form');
     
+    // Progress Elements
     const progressContainer = document.getElementById('progress-container');
     const progressStatus = document.getElementById('progress-status');
     const progressText = document.getElementById('progress-text');
     const progressBar = document.getElementById('progress-bar');
+    const stageUpload = document.getElementById('stage-upload');
+    const stageProcess = document.getElementById('stage-process');
+    const stageRender = document.getElementById('stage-render');
+    const connector1 = document.getElementById('connector-1');
+    const connector2 = document.getElementById('connector-2');
     
+    // Error Banner Elements
+    const errorBanner = document.getElementById('error-banner');
+    const errorTitle = document.getElementById('error-title');
+    const errorDetail = document.getElementById('error-detail');
+    const errorCloseBtn = document.getElementById('error-close-btn');
+
+    // Result Elements
     const resultContainer = document.getElementById('result-container');
     const resultVideo = document.getElementById('result-video');
+    const resExerciseTitle = document.getElementById('res-exercise-title');
     const resExercise = document.getElementById('res-exercise');
     const resReps = document.getElementById('res-reps');
     const resScore = document.getElementById('res-score');
     const resGrade = document.getElementById('res-grade');
+    const resGradeBadge = document.getElementById('res-grade-badge');
+    const resGradeDesc = document.getElementById('res-grade-desc');
     const resFeedback = document.getElementById('res-feedback');
     const downloadBtn = document.getElementById('download-btn');
     const resetBtn = document.getElementById('reset-btn');
 
     let exercisesData = {};
+    let pollInterval = null;
+
+    // Helper: Show Inline Error
+    function showError(title, detail) {
+        if (errorBanner) {
+            errorTitle.textContent = title || 'Analysis Error';
+            errorDetail.textContent = detail || 'An unexpected error occurred during processing.';
+            errorBanner.style.display = 'flex';
+        }
+        if (window.showToast) {
+            window.showToast(detail || title, 'error', title);
+        }
+    }
+
+    function clearError() {
+        if (errorBanner) {
+            errorBanner.style.display = 'none';
+        }
+    }
+
+    if (errorCloseBtn) {
+        errorCloseBtn.addEventListener('click', clearError);
+    }
 
     // 1. Fetch Exercises on Load
     fetch('/exercises')
@@ -40,10 +84,10 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .catch(err => {
             console.error('Error fetching exercises:', err);
-            exerciseTypeSelect.innerHTML = '<option value="">Error loading exercises</option>';
+            showError('Network Error', 'Failed to load exercises catalog. Ensure server is running.');
         });
 
-    // 2. Drag & Drop functionality
+    // 2. Drag & Drop Event Handlers
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
         dropZone.addEventListener(eventName, preventDefaults, false);
     });
@@ -66,33 +110,64 @@ document.addEventListener('DOMContentLoaded', function() {
     function handleDrop(e) {
         const dt = e.dataTransfer;
         const files = dt.files;
-        if (files.length > 0) {
-            videoUpload.files = files;
-            updateFileName();
+        if (files && files.length > 0) {
+            validateAndAssignFile(files[0]);
         }
     }
 
-    videoUpload.addEventListener('change', updateFileName);
-
-    function updateFileName() {
-        if (videoUpload.files.length > 0) {
-            const file = videoUpload.files[0];
-            fileNameDisplay.textContent = `Selected: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
-            checkFormReady();
-        } else {
-            fileNameDisplay.textContent = '';
-            analyzeBtn.disabled = true;
+    videoUpload.addEventListener('change', function() {
+        if (this.files && this.files.length > 0) {
+            validateAndAssignFile(this.files[0]);
         }
+    });
+
+    function validateAndAssignFile(file) {
+        clearError();
+        const validExtensions = ['mp4', 'avi', 'mov', 'webm'];
+        const ext = file.name.split('.').pop().toLowerCase();
+        
+        if (!validExtensions.includes(ext)) {
+            showError('Invalid File Format', `Unsupported video format (.${ext}). Please select an MP4, MOV, AVI, or WEBM video.`);
+            resetFileInput();
+            return;
+        }
+
+        const maxSizeBytes = 100 * 1024 * 1024;
+        if (file.size > maxSizeBytes) {
+            showError('File Too Large', `Video size is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Maximum allowed size is 100 MB.`);
+            resetFileInput();
+            return;
+        }
+
+        // Show selected state
+        fileNameChip.textContent = file.name;
+        fileSizeChip.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB • ${ext.toUpperCase()}`;
+        dropzoneIdle.style.display = 'none';
+        dropzoneSelected.style.display = 'block';
+
+        checkFormReady();
+    }
+
+    function resetFileInput() {
+        videoUpload.value = '';
+        dropzoneIdle.style.display = 'block';
+        dropzoneSelected.style.display = 'none';
+        checkFormReady();
+    }
+
+    if (fileRemoveBtn) {
+        fileRemoveBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetFileInput();
+        });
     }
 
     exerciseTypeSelect.addEventListener('change', checkFormReady);
 
     function checkFormReady() {
-        if (videoUpload.files.length > 0 && exerciseTypeSelect.value) {
-            analyzeBtn.disabled = false;
-        } else {
-            analyzeBtn.disabled = true;
-        }
+        const hasFile = videoUpload.files && videoUpload.files.length > 0;
+        const hasExercise = !!exerciseTypeSelect.value;
+        analyzeBtn.disabled = !(hasFile && hasExercise);
     }
 
     // 3. Form Submission
@@ -100,15 +175,14 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         if (!videoUpload.files.length || !exerciseTypeSelect.value) return;
 
+        clearError();
         const formData = new FormData();
         formData.append('video', videoUpload.files[0]);
         formData.append('exercise_type', exerciseTypeSelect.value);
 
         analyzeBtn.disabled = true;
         progressContainer.style.display = 'block';
-        progressStatus.textContent = 'Uploading...';
-        progressBar.style.width = '10%';
-        progressText.textContent = '10%';
+        updateProgress(10, 'Uploading video to local kinematic engine...', 1);
 
         fetch('/api/video/upload', {
             method: 'POST',
@@ -116,91 +190,158 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(response => response.json())
         .then(data => {
-            if (data.success) {
+            if (data.success && data.video_id) {
+                updateProgress(25, 'Video received. Tracking keypoints...', 2);
                 pollStatus(data.video_id);
             } else {
-                alert('Upload failed: ' + (data.error || 'Unknown error'));
+                const msg = data.error || 'Server rejected video upload.';
+                showError('Upload Failed', msg);
                 analyzeBtn.disabled = false;
                 progressContainer.style.display = 'none';
             }
         })
         .catch(err => {
-            console.error(err);
-            alert('Upload error. See console.');
+            console.error('Upload Error:', err);
+            showError('Connection Error', 'Failed to reach local server during video upload.');
             analyzeBtn.disabled = false;
             progressContainer.style.display = 'none';
         });
     });
 
-    // 4. Polling Status
+    // 4. Update Progress Stages
+    function updateProgress(percent, statusMessage, stage) {
+        progressBar.style.width = `${percent}%`;
+        progressText.textContent = `${Math.round(percent)}%`;
+        progressStatus.textContent = statusMessage;
+
+        if (stage >= 1) {
+            stageUpload.classList.add('active');
+        }
+        if (stage >= 2) {
+            stageUpload.classList.add('completed');
+            connector1.classList.add('active');
+            stageProcess.classList.add('active');
+        }
+        if (stage >= 3) {
+            stageProcess.classList.add('completed');
+            connector2.classList.add('active');
+            stageRender.classList.add('active');
+        }
+    }
+
+    // 5. Polling Status
     function pollStatus(videoId) {
-        const pollInterval = setInterval(() => {
+        if (pollInterval) clearInterval(pollInterval);
+
+        pollInterval = setInterval(() => {
             fetch(`/api/video/status/${videoId}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === 'error' || data.status === 'not_found') {
                         clearInterval(pollInterval);
-                        const errorMsg = data.error || (data.status === 'not_found' ? 'Video analysis session expired' : 'Video processing encountered an error');
-                        alert('Analysis Error: ' + errorMsg);
+                        const errorMsg = data.error || (data.status === 'not_found' ? 'Analysis session expired. Please re-upload.' : 'Video analysis encountered a processing error.');
+                        showError('Kinematic Analysis Error', errorMsg);
                         analyzeBtn.disabled = false;
                         progressContainer.style.display = 'none';
                         return;
                     }
 
                     const progress = data.progress || 0;
-                    progressBar.style.width = progress + '%';
-                    progressText.textContent = progress + '%';
                     
                     if (data.status === 'processing') {
-                        progressStatus.textContent = `Analyzing: ${data.state || 'Processing'}...`;
-                        resFeedback.textContent = data.feedback || 'Analyzing...';
+                        const currentStage = progress < 70 ? 2 : 3;
+                        const statusDesc = data.state ? `Analyzing: ${data.state}` : 'Computing 2D joint angles & planar kinematics...';
+                        updateProgress(progress, statusDesc, currentStage);
                     }
 
                     if (data.status === 'completed') {
                         clearInterval(pollInterval);
-                        progressStatus.textContent = 'Completed!';
-                        progressBar.style.width = '100%';
-                        progressText.textContent = '100%';
-                        
-                        setTimeout(() => showResults(data, videoId), 500);
+                        stageRender.classList.add('completed');
+                        updateProgress(100, 'Kinematic analysis complete!', 3);
+                        setTimeout(() => showResults(data, videoId), 600);
                     }
                 })
                 .catch(err => {
-                    console.error('Polling error', err);
+                    console.error('Polling error:', err);
                 });
-        }, 1000);
+        }, 800);
     }
 
-    // 5. Show Results
+    // 6. Show Results
     function showResults(data, videoId) {
-        uploadForm.style.display = 'none';
-        progressContainer.style.display = 'none';
+        document.getElementById('upload-panel').style.display = 'none';
         resultContainer.style.display = 'block';
 
-        const exName = exercisesData[exerciseTypeSelect.value]?.name || exerciseTypeSelect.value.replace(/_/g, ' ');
+        const exName = exercisesData[exerciseTypeSelect.value]?.name || exerciseTypeSelect.value.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        resExerciseTitle.textContent = `${exName} Biomechanical Report`;
         resExercise.textContent = exName;
-        resReps.textContent = data.reps || 0;
-        resScore.textContent = data.form_score ? Math.round(data.form_score) : '--';
-        resGrade.textContent = data.grade || '--';
-        resFeedback.textContent = data.feedback || 'Analysis complete.';
+        resReps.textContent = data.reps !== undefined ? data.reps : 0;
+        
+        const score = data.form_score ? Math.round(data.form_score) : 0;
+        resScore.textContent = `${score}%`;
 
+        // Performance Grade
+        const grade = (data.grade || 'A').toUpperCase();
+        resGrade.textContent = grade;
+        
+        // Grade badge styling
+        resGradeBadge.className = 'kpi-grade-badge';
+        if (grade.startsWith('A')) {
+            resGradeBadge.classList.add('grade-a');
+            resGradeDesc.textContent = 'Excellent Biomechanics';
+        } else if (grade.startsWith('B')) {
+            resGradeBadge.classList.add('grade-b');
+            resGradeDesc.textContent = 'Good Form, Minor Deviations';
+        } else if (grade.startsWith('C')) {
+            resGradeBadge.classList.add('grade-c');
+            resGradeDesc.textContent = 'Fair, Needs Range Control';
+        } else {
+            resGradeBadge.classList.add('grade-d');
+            resGradeDesc.textContent = 'Improper Mechanics';
+        }
+
+        // AI Feedback
+        resFeedback.textContent = data.feedback || 'Consistent range of motion detected across all counted repetitions.';
+
+        // Annotated Video
         if (data.has_processed_video) {
             resultVideo.src = `/api/video/processed/${videoId}`;
             downloadBtn.href = `/api/video/processed/${videoId}`;
-            downloadBtn.setAttribute('download', `PoseFit_Analysis_${exerciseTypeSelect.value}.mp4`);
+            downloadBtn.setAttribute('download', `PoseFit_${exerciseTypeSelect.value}_analyzed.mp4`);
+            resultVideo.style.display = 'block';
+            downloadBtn.style.display = 'inline-flex';
         } else {
             resultVideo.style.display = 'none';
             downloadBtn.style.display = 'none';
         }
+
+        if (window.showToast) {
+            window.showToast(`Analysis complete: ${data.reps || 0} reps counted!`, 'success', 'Done');
+        }
     }
 
-    // 6. Reset
+    // 7. Reset Form
     resetBtn.addEventListener('click', () => {
+        if (pollInterval) clearInterval(pollInterval);
         uploadForm.reset();
-        fileNameDisplay.textContent = '';
-        uploadForm.style.display = 'block';
-        resultContainer.style.display = 'none';
-        analyzeBtn.disabled = true;
+        resetFileInput();
+        clearError();
+        
+        // Reset progress indicators
+        progressBar.style.width = '0%';
+        progressText.textContent = '0%';
+        stageUpload.className = 'stage-step active';
+        stageProcess.className = 'stage-step';
+        stageRender.className = 'stage-step';
+        connector1.className = 'stage-connector';
+        connector2.className = 'stage-connector';
+
+        resultVideo.pause();
         resultVideo.src = '';
+        
+        document.getElementById('upload-panel').style.display = 'block';
+        resultContainer.style.display = 'none';
+        progressContainer.style.display = 'none';
+        analyzeBtn.disabled = true;
     });
 });

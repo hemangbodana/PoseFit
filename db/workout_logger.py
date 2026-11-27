@@ -9,12 +9,14 @@ import threading
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, Optional
 
-DB_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DB_PATH = os.path.join(DB_DIR, "workouts.db")
+from config import Config
+
+DEFAULT_DB_PATH = Config.DATABASE_PATH
 
 class WorkoutLogger:
     def __init__(self, db_path: str = DEFAULT_DB_PATH):
         self.db_path = db_path
+        os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         self._lock = threading.Lock()
         self._init_db()
 
@@ -48,129 +50,142 @@ class WorkoutLogger:
         if not exercise_type:
             return {}
         
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         with self._lock:
             with self._get_connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    INSERT INTO workouts (exercise_type, sets, reps, duration_seconds, created_at)
-                    VALUES (?, ?, ?, ?, ?)
-                """, (exercise_type, max(1, int(sets)), max(0, int(reps)), max(0, int(duration_seconds)), datetime.now().isoformat()))
+                cursor = conn.execute(
+                    "INSERT INTO workouts (exercise_type, sets, reps, duration_seconds, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (exercise_type, sets, reps, duration_seconds, now_str)
+                )
                 conn.commit()
                 workout_id = cursor.lastrowid
-                
-        return {
-            "id": workout_id,
-            "exercise_type": exercise_type,
-            "sets": sets,
-            "reps": reps,
-            "duration_seconds": duration_seconds
-        }
+                return {
+                    "id": workout_id,
+                    "exercise_type": exercise_type,
+                    "sets": sets,
+                    "reps": reps,
+                    "duration_seconds": duration_seconds,
+                    "created_at": now_str
+                }
 
-    def get_recent_workouts(self, limit: int = 5) -> List[Dict[str, Any]]:
-        """Retrieve recent workouts ordered by newest first"""
+    def get_recent_workouts(self, limit: int = 10) -> List[Dict[str, Any]]:
+        """Retrieve most recent workout sessions"""
         with self._lock:
             with self._get_connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT id, exercise_type, sets, reps, duration_seconds, created_at
-                    FROM workouts
-                    ORDER BY created_at DESC
-                    LIMIT ?
-                """, (limit,))
+                cursor = conn.execute(
+                    "SELECT id, exercise_type, sets, reps, duration_seconds, created_at FROM workouts ORDER BY created_at DESC LIMIT ?",
+                    (limit,)
+                )
                 rows = cursor.fetchall()
+                results = []
+                for row in rows:
+                    results.append({
+                        "id": row["id"],
+                        "exercise_type": row["exercise_type"],
+                        "sets": row["sets"],
+                        "reps": row["reps"],
+                        "duration_seconds": row["duration_seconds"],
+                        "date": row["created_at"]
+                    })
+                return results
 
-        results = []
-        for r in rows:
-            created_dt = datetime.fromisoformat(str(r["created_at"])) if isinstance(r["created_at"], str) else r["created_at"]
-            date_str = created_dt.strftime("%Y-%m-%d %H:%M") if hasattr(created_dt, "strftime") else str(created_dt)[:16]
-            results.append({
-                "id": r["id"],
-                "date": date_str,
-                "exercise_type": r["exercise_type"],
-                "sets": r["sets"],
-                "reps": r["reps"],
-                "duration_seconds": r["duration_seconds"]
-            })
-        return results
-
-    def get_weekly_stats(self) -> Dict[str, Dict[str, int]]:
-        """Calculate workout count for each day over the past 7 days"""
-        today = datetime.now().date()
-        stats = {}
-        for i in range(7):
-            day = today - timedelta(days=6 - i)
-            day_name = day.strftime("%A")
-            stats[day_name] = {"workout_count": 0, "date": day.isoformat()}
-
-        week_ago = datetime.now() - timedelta(days=7)
+    def get_weekly_stats(self) -> Dict[str, Any]:
+        """Aggregate workouts by day of the week for past 7 days"""
+        days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        stats = {day: {"workout_count": 0, "total_reps": 0, "total_duration": 0} for day in days}
+        
+        one_week_ago = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")
+        
         with self._lock:
             with self._get_connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT created_at FROM workouts
-                    WHERE created_at >= ?
-                """, (week_ago.isoformat(),))
+                cursor = conn.execute(
+                    "SELECT exercise_type, sets, reps, duration_seconds, created_at FROM workouts WHERE created_at >= ?",
+                    (one_week_ago,)
+                )
                 rows = cursor.fetchall()
-
-        for r in rows:
-            try:
-                dt = datetime.fromisoformat(str(r["created_at"]))
-                day_name = dt.strftime("%A")
-                if day_name in stats:
+                for row in rows:
+                    created_at_str = row["created_at"]
+                    try:
+                        # SQLite DEFAULT CURRENT_TIMESTAMP format: YYYY-MM-DD HH:MM:SS
+                        created_dt = datetime.strptime(created_at_str, "%Y-%m-%d %H:%M:%S")
+                    except Exception:
+                        try:
+                            created_dt = datetime.fromisoformat(created_at_str)
+                        except Exception:
+                            continue
+                    day_name = days[created_dt.weekday()]
                     stats[day_name]["workout_count"] += 1
-            except Exception:
-                continue
-
+                    stats[day_name]["total_reps"] += row["reps"]
+                    stats[day_name]["total_duration"] += row["duration_seconds"]
+                    
         return stats
 
     def get_exercise_distribution(self) -> Dict[str, int]:
-        """Aggregate total workouts grouped by exercise type"""
+        """Count distribution of exercise types performed"""
         with self._lock:
             with self._get_connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT exercise_type, COUNT(*) as count
-                    FROM workouts
-                    GROUP BY exercise_type
-                    ORDER BY count DESC
-                """)
+                cursor = conn.execute(
+                    "SELECT exercise_type, COUNT(*) as count FROM workouts GROUP BY exercise_type ORDER BY count DESC"
+                )
                 rows = cursor.fetchall()
-        return {r["exercise_type"]: r["count"] for r in rows}
+                return {row["exercise_type"]: row["count"] for row in rows}
 
-    def get_user_stats(self) -> Dict[str, int]:
-        """Calculate global user statistics: total workouts, distinct exercises, streak days"""
+    def get_user_stats(self) -> Dict[str, Any]:
+        """Compute lifetime aggregate workout metrics"""
         with self._lock:
             with self._get_connection() as conn:
-                cursor = conn.cursor()
-                cursor.execute("SELECT COUNT(*), COUNT(DISTINCT exercise_type) FROM workouts")
-                total_workouts, total_exercises = cursor.fetchone()
+                cursor = conn.execute("SELECT COUNT(*) as total_workouts, SUM(reps) as total_reps, SUM(duration_seconds) as total_seconds FROM workouts")
+                summary = cursor.fetchone()
+                total_workouts = summary["total_workouts"] or 0
+                total_reps = summary["total_reps"] or 0
+                total_seconds = summary["total_seconds"] or 0
+                
+                cursor = conn.execute("SELECT COUNT(DISTINCT exercise_type) as total_exercises FROM workouts")
+                exercises_summary = cursor.fetchone()
+                total_exercises = exercises_summary["total_exercises"] or 0
+                
+                # Compute streak
+                streak_days = self._calculate_streak(conn)
+                
+                return {
+                    "total_workouts": total_workouts,
+                    "total_reps": total_reps,
+                    "total_seconds": total_seconds,
+                    "total_exercises": total_exercises,
+                    "streak_days": streak_days
+                }
 
-                # Calculate current active day streak
-                cursor.execute("""
-                    SELECT DISTINCT DATE(created_at) as workout_date 
-                    FROM workouts 
-                    ORDER BY workout_date DESC
-                """)
-                distinct_dates = [r[0] for r in cursor.fetchall() if r[0]]
-
-        streak = 0
-        if distinct_dates:
-            today_str = datetime.now().date().isoformat()
-            yesterday_str = (datetime.now().date() - timedelta(days=1)).isoformat()
+    def _calculate_streak(self, conn: sqlite3.Connection) -> int:
+        """Calculate continuous day streak of workouts"""
+        cursor = conn.execute("SELECT DISTINCT date(created_at) as workout_date FROM workouts ORDER BY workout_date DESC")
+        dates = [row["workout_date"] for row in cursor.fetchall()]
+        
+        if not dates:
+            return 0
             
-            # If the user worked out today or yesterday, streak is alive
-            if distinct_dates[0] in (today_str, yesterday_str):
-                current_check = datetime.fromisoformat(distinct_dates[0]).date()
-                for d_str in distinct_dates:
-                    d = datetime.fromisoformat(d_str).date()
-                    if d == current_check:
-                        streak += 1
-                        current_check -= timedelta(days=1)
-                    else:
-                        break
-
-        return {
-            "total_workouts": total_workouts or 0,
-            "total_exercises": total_exercises or 0,
-            "streak_days": streak
-        }
+        today = datetime.now().date()
+        yesterday = today - timedelta(days=1)
+        
+        try:
+            most_recent = datetime.strptime(dates[0], "%Y-%m-%d").date()
+        except Exception:
+            return 0
+            
+        if most_recent != today and most_recent != yesterday:
+            return 0
+            
+        streak = 1
+        expected = most_recent - timedelta(days=1)
+        
+        for date_str in dates[1:]:
+            try:
+                d = datetime.strptime(date_str, "%Y-%m-%d").date()
+                if d == expected:
+                    streak += 1
+                    expected = expected - timedelta(days=1)
+                else:
+                    break
+            except Exception:
+                break
+                
+        return streak

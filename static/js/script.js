@@ -9,25 +9,33 @@ document.addEventListener('DOMContentLoaded', function() {
     const currentExercise = document.getElementById('current-exercise');
     const currentReps = document.getElementById('current-reps');
     const targetRepsDisplay = document.getElementById('target-reps-display');
+    const repProgressBar = document.getElementById('rep-progress-bar');
     const formScore = document.getElementById('form-score');
     const formGrade = document.getElementById('form-grade');
+    const gradePillContainer = document.getElementById('grade-pill-container');
     const feedbackText = document.getElementById('feedback-text');
+    const feedbackPanel = document.getElementById('feedback-panel');
+    const exerciseTip = document.getElementById('exercise-tip');
     
     // Camera elements
     const videoElement = document.getElementById('video');
     const videoPlaceholder = document.getElementById('video-placeholder');
     const startCameraBtn = document.getElementById('start-camera-btn');
+    const hudTopBar = document.getElementById('hud-top-bar');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    const soundIcon = document.getElementById('sound-icon');
     
     // Camera state
     let cameraStarted = false;
+    let isSoundEnabled = true;
     
     // Audio alert state
     let audioCtx = null;
     let lastBeepTime = 0;
     
     // Variables
-    let selectedExercise = null; // will hold just the id (string)
-    let exercisesData = {}; // will hold the info object
+    let selectedExercise = null;
+    let exercisesData = {};
     let workoutRunning = false;
     let statusCheckInterval = null;
 
@@ -45,9 +53,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function playBeepSound() {
+        if (!isSoundEnabled) return;
         initAudioContext();
         const now = Date.now();
-        if (now - lastBeepTime < 1000) return; // Limit beep sound frequency to max once per second
+        if (now - lastBeepTime < 1000) return; // Limit beep sound frequency
         lastBeepTime = now;
 
         try {
@@ -55,12 +64,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
 
-            // Sawtooth pitch sweep for clear warning alert beep
             osc.type = 'sawtooth';
             osc.frequency.setValueAtTime(850, audioCtx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(450, audioCtx.currentTime + 0.25);
 
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
             gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
 
             osc.connect(gain);
@@ -72,6 +80,20 @@ document.addEventListener('DOMContentLoaded', function() {
             console.warn('Audio alert error:', e);
         }
     }
+
+    // Sound toggle button listener
+    if (soundToggleBtn && soundIcon) {
+        soundToggleBtn.addEventListener('click', () => {
+            isSoundEnabled = !isSoundEnabled;
+            if (isSoundEnabled) {
+                soundIcon.className = 'fa-solid fa-volume-high';
+                if (window.showToast) window.showToast('Audio form alert enabled', 'info');
+            } else {
+                soundIcon.className = 'fa-solid fa-volume-xmark';
+                if (window.showToast) window.showToast('Audio form alert muted', 'warning');
+            }
+        });
+    }
     
     // Check URL parameters for exercise selection
     const urlParams = new URLSearchParams(window.location.search);
@@ -81,38 +103,52 @@ document.addEventListener('DOMContentLoaded', function() {
     fetchExercises();
     
     // Input listeners
-    if(repsInput) {
-        repsInput.addEventListener('change', () => {
-            if(targetRepsDisplay) targetRepsDisplay.textContent = repsInput.value;
+    if (repsInput) {
+        repsInput.addEventListener('input', () => {
+            const val = parseInt(repsInput.value) || 10;
+            if (targetRepsDisplay) targetRepsDisplay.textContent = val;
+            updateRepProgress();
         });
+    }
+
+    function updateRepProgress() {
+        if (!repProgressBar || !repsInput) return;
+        const current = parseInt(currentReps ? currentReps.textContent : '0') || 0;
+        const target = parseInt(repsInput.value) || 10;
+        const percent = Math.min(100, Math.round((current / target) * 100));
+        repProgressBar.style.width = `${percent}%`;
     }
     
     // Camera Control Functions
     function startCamera() {
         if (cameraStarted) return;
-        if(videoElement) {
+        if (videoElement) {
             videoElement.src = '/video_feed';
             videoElement.style.display = 'block';
         }
         if (videoPlaceholder) {
             videoPlaceholder.style.display = 'none';
         }
+        if (hudTopBar) {
+            hudTopBar.style.display = 'flex';
+        }
         cameraStarted = true;
     }
     
     function stopCamera() {
         if (!cameraStarted) return;
-        if(videoElement) {
+        if (videoElement) {
             videoElement.src = '';
             videoElement.style.display = 'none';
         }
         if (videoPlaceholder) {
             videoPlaceholder.style.display = 'flex';
         }
+        if (hudTopBar) {
+            hudTopBar.style.display = 'none';
+        }
         
         fetch('/stop_camera', { method: 'POST' })
-            .then(response => response.json())
-            .then(data => console.log('Camera stopped:', data))
             .catch(error => console.error('Error stopping camera:', error));
             
         cameraStarted = false;
@@ -130,8 +166,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 exercisesData = data.info || {};
                 const exercisesList = data.exercises || [];
                 
-                // Populate select
-                if(exerciseSelect) {
+                if (exerciseSelect) {
                     exerciseSelect.innerHTML = '<option value="">Select an exercise...</option>';
                     
                     exercisesList.forEach(exId => {
@@ -142,23 +177,30 @@ document.addEventListener('DOMContentLoaded', function() {
                         exerciseSelect.appendChild(option);
                     });
                     
-                    // Preselect if requested
                     if (preselectedExercise && exercisesList.includes(preselectedExercise)) {
                         exerciseSelect.value = preselectedExercise;
                         selectedExercise = preselectedExercise;
-                        
-                        // Set default reps from info
-                        if (exercisesData[preselectedExercise] && exercisesData[preselectedExercise].reps) {
-                            if(repsInput) repsInput.value = exercisesData[preselectedExercise].reps;
-                            if(targetRepsDisplay) targetRepsDisplay.textContent = exercisesData[preselectedExercise].reps;
-                        }
+                        updateExerciseDetails(preselectedExercise);
                     }
                 }
             })
             .catch(error => {
                 console.error('Error fetching exercises:', error);
-                if(exerciseSelect) exerciseSelect.innerHTML = '<option value="">Error loading exercises</option>';
+                if (exerciseSelect) exerciseSelect.innerHTML = '<option value="">Error loading exercises</option>';
             });
+    }
+
+    function updateExerciseDetails(exId) {
+        const ex = exercisesData[exId] || {};
+        const exName = ex.name || exId.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+        if (currentExercise) currentExercise.textContent = exName;
+        if (exerciseTip) {
+            exerciseTip.textContent = ex.description || 'Position camera at body height. Execute full controlled repetitions.';
+        }
+        if (ex.reps && repsInput) {
+            repsInput.value = ex.reps;
+            if (targetRepsDisplay) targetRepsDisplay.textContent = ex.reps;
+        }
     }
     
     if (exerciseSelect) {
@@ -166,14 +208,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const val = e.target.value;
             if (val) {
                 selectedExercise = val;
-                
-                // Update default reps if available
-                if (exercisesData[val] && exercisesData[val].reps) {
-                    if(repsInput) repsInput.value = exercisesData[val].reps;
-                    if(targetRepsDisplay) targetRepsDisplay.textContent = exercisesData[val].reps;
-                }
+                updateExerciseDetails(val);
             } else {
                 selectedExercise = null;
+                if (currentExercise) currentExercise.textContent = 'None Selected';
+                if (exerciseTip) exerciseTip.textContent = 'Ensure your body is fully visible in frame with proper lighting.';
             }
         });
     }
@@ -188,7 +227,9 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             if (!selectedExercise) {
-                alert('Please select an exercise first from the dropdown.');
+                if (window.showToast) {
+                    window.showToast('Please select an exercise from the dropdown first.', 'warning', 'Exercise Required');
+                }
                 return;
             }
             
@@ -217,23 +258,29 @@ document.addEventListener('DOMContentLoaded', function() {
                     workoutRunning = true;
                     startBtn.disabled = true;
                     stopBtn.disabled = false;
-                    if(exerciseSelect) exerciseSelect.disabled = true;
+                    if (exerciseSelect) exerciseSelect.disabled = true;
+                    if (repsInput) repsInput.disabled = true;
                     
                     const exName = exercisesData[selectedExercise]?.name || selectedExercise.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-                    if(currentExercise) currentExercise.textContent = exName;
-                    if(currentReps) currentReps.textContent = '0';
-                    if(formScore) formScore.textContent = '--';
-                    if(formGrade) formGrade.textContent = '--';
-                    if(feedbackText) feedbackText.textContent = 'Workout started. Get in position.';
+                    if (currentExercise) currentExercise.textContent = exName;
+                    if (currentReps) currentReps.textContent = '0';
+                    if (repProgressBar) repProgressBar.style.width = '0%';
+                    if (formScore) formScore.textContent = '--';
+                    if (formGrade) formGrade.textContent = '--';
+                    if (feedbackText) feedbackText.textContent = 'Workout tracking active. Get in starting position.';
                     
+                    if (window.showToast) {
+                        window.showToast(`Tracking started for ${exName}. Target: ${reps} reps`, 'success', 'Session Active');
+                    }
                     startStatusCheck();
                 } else {
-                    alert('Error starting exercise: ' + (data.error || 'Unknown error'));
+                    const msg = data.error || 'Failed to initialize exercise engine.';
+                    if (window.showToast) window.showToast(msg, 'error', 'Start Error');
                 }
             })
             .catch(error => {
                 console.error('Error starting exercise:', error);
-                alert('Error starting exercise. Please try again.');
+                if (window.showToast) window.showToast('Connection error starting workout.', 'error');
             });
         });
     }
@@ -256,19 +303,21 @@ document.addEventListener('DOMContentLoaded', function() {
                 workoutRunning = false;
                 startBtn.disabled = false;
                 stopBtn.disabled = true;
-                if(exerciseSelect) exerciseSelect.disabled = false;
+                if (exerciseSelect) exerciseSelect.disabled = false;
+                if (repsInput) repsInput.disabled = false;
                 
                 stopStatusCheck();
                 stopCamera();
-                if(feedbackText) feedbackText.textContent = 'Workout completed. Camera stopped.';
+                if (feedbackText) feedbackText.textContent = 'Workout saved to SQLite database. Camera stopped.';
+                if (window.showToast) window.showToast('Workout session completed and saved to history!', 'success', 'Saved');
             })
             .catch(error => console.error('Error:', error));
     }
     
-    // Status checking loop with fast 100ms interval for responsive HUD
+    // Status checking loop with 100ms interval for responsive HUD
     function startStatusCheck() {
         if (statusCheckInterval) clearInterval(statusCheckInterval);
-        statusCheckInterval = setInterval(checkStatus, 100);
+        statusCheckInterval = setInterval(checkStatus, 120);
     }
     
     function stopStatusCheck() {
@@ -284,31 +333,48 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 if (data.is_running || data.exercise_running) {
                     if (currentReps) {
-                        currentReps.textContent = data.current_reps !== undefined ? data.current_reps : (data.reps || 0);
+                        const count = data.current_reps !== undefined ? data.current_reps : (data.reps || 0);
+                        currentReps.textContent = count;
+                        updateRepProgress();
                     }
                     
                     if (data.form_score !== undefined && formScore) {
-                        formScore.textContent = Math.round(data.form_score);
-                        if (formGrade) formGrade.textContent = data.form_grade || data.grade || '--';
+                        const scoreVal = Math.round(data.form_score);
+                        formScore.textContent = `${scoreVal}%`;
                         
-                        // Color code score
-                        if(data.form_score >= 85) formScore.style.color = 'var(--success-color)';
-                        else if(data.form_score >= 70) formScore.style.color = 'var(--warning-color)';
-                        else formScore.style.color = 'var(--error-color)';
+                        const gradeVal = (data.form_grade || data.grade || '--').toUpperCase();
+                        if (formGrade) formGrade.textContent = gradeVal;
+                        
+                        if (gradePillContainer) {
+                            if (gradeVal.startsWith('A')) {
+                                gradePillContainer.style.background = 'var(--success-subtle)';
+                                gradePillContainer.style.color = 'var(--success-color)';
+                                gradePillContainer.style.borderColor = 'var(--success-color)';
+                            } else if (gradeVal.startsWith('B')) {
+                                gradePillContainer.style.background = 'var(--info-subtle)';
+                                gradePillContainer.style.color = 'var(--info-color)';
+                                gradePillContainer.style.borderColor = 'var(--info-color)';
+                            } else if (gradeVal.startsWith('C')) {
+                                gradePillContainer.style.background = 'var(--warning-subtle)';
+                                gradePillContainer.style.color = 'var(--warning-color)';
+                                gradePillContainer.style.borderColor = 'var(--warning-color)';
+                            } else if (gradeVal.startsWith('D') || gradeVal.startsWith('F')) {
+                                gradePillContainer.style.background = 'var(--error-subtle)';
+                                gradePillContainer.style.color = 'var(--error-color)';
+                                gradePillContainer.style.borderColor = 'var(--error-color)';
+                            }
+                        }
                     }
                     
                     if (data.feedback && feedbackText) {
                         feedbackText.textContent = data.feedback;
-                        const feedbackPanel = document.getElementById('feedback-panel');
                         if (feedbackPanel) {
                             if (data.has_wrong_pose || data.wrong_pose || (data.form_score !== undefined && data.form_score < 75)) {
-                                feedbackPanel.style.background = 'rgba(239, 68, 68, 0.2)';
-                                feedbackPanel.style.borderColor = '#ef4444';
-                                feedbackPanel.style.color = '#fca5a5';
+                                feedbackPanel.style.borderLeftColor = 'var(--error-color)';
+                                feedbackPanel.style.background = 'var(--error-subtle)';
                             } else {
-                                feedbackPanel.style.background = 'rgba(16, 185, 129, 0.15)';
-                                feedbackPanel.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-                                feedbackPanel.style.color = 'var(--text-primary)';
+                                feedbackPanel.style.borderLeftColor = 'var(--primary-color)';
+                                feedbackPanel.style.background = 'var(--surface-light)';
                             }
                         }
                     }
@@ -320,7 +386,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             })
             .catch(error => {
-                // Ignore fetch errors during polling
+                // Ignore transient network errors during rapid polling
             });
     }
     

@@ -20,11 +20,11 @@
             </h1>
             
             <p class="hero-description">
-                PoseFit uses computer vision and AI to track your movements, count repetitions, and give real-time form feedback — helping you exercise better, safer and smarter.
+                PoseFit uses computer vision and planar kinematics to track your joint angles, count repetitions, and give real-time form feedback — helping you exercise safer and smarter.
             </p>
             
             <div class="hero-buttons">
-                <a href="/workout" class="btn btn-emerald btn-lg">
+                <a href="/workout" class="btn btn-primary btn-emerald btn-lg">
                     <i class="fa-solid fa-play"></i> Start Workout <i class="fa-solid fa-arrow-right"></i>
                 </a>
             </div>
@@ -42,15 +42,15 @@
                     <div class="pill-icon"><i class="fa-solid fa-clapperboard"></i></div>
                     <div class="pill-text">
                         <strong>Video Analysis</strong>
-                        <span>Upload pre-recorded videos</span>
+                        <span>Upload pre-recorded workout footage</span>
                     </div>
                 </div>
                 
                 <div class="pill-item">
                     <div class="pill-icon"><i class="fa-solid fa-bullseye"></i></div>
                     <div class="pill-text">
-                        <strong>Accurate Results</strong>
-                        <span>Count reps & check form score</span>
+                        <strong>Accurate Reps</strong>
+                        <span>Vector dot-product joint tracking</span>
                     </div>
                 </div>
                 
@@ -58,7 +58,7 @@
                     <div class="pill-icon"><i class="fa-solid fa-shield-halved"></i></div>
                     <div class="pill-text">
                         <strong>100% Private</strong>
-                        <span>Processed locally, no server uploads</span>
+                        <span>Processed on-device, zero cloud latency</span>
                     </div>
                 </div>
             </div>
@@ -80,7 +80,7 @@
 
                 <!-- Generated Squatting Athlete Image -->
                 <div class="trainer-graphic-box">
-                    <img src="{{ url_for('static', filename='images/squat_hero.jpg') }}" alt="Athlete performing squat with AI pose tracking" style="width: 92%; height: 92%; object-fit: cover; border-radius: 46% 54% 52% 48% / 44% 48% 52% 56%; box-shadow: 0 12px 32px rgba(16, 185, 129, 0.14);">
+                    <img src="{{ url_for('static', filename='images/squat_hero.jpg') }}" alt="Athlete performing squat with AI pose tracking" class="hero-athlete-img">
                 </div>
 
                 <!-- Floating HUD Metric Card -->

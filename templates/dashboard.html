@@ -3,154 +3,162 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}
 
 {% block content %}
-<div class="dashboard-header">
-    <h1>Your Progress</h1>
-    <p>Track your workouts and see how you're improving</p>
-</div>
+<div class="dashboard-page">
+    <div class="dashboard-header">
+        <div class="dashboard-header-text">
+            <div class="section-tag-pill">
+                <i class="fa-solid fa-chart-pie"></i> ANALYTICS & LOGS
+            </div>
+            <h1>Performance Dashboard</h1>
+            <p>Track your workout frequency, completed repetitions, and exercise distribution over time.</p>
+        </div>
+        <div class="dashboard-actions">
+            <a href="/workout" class="btn btn-primary btn-pill">
+                <i class="fa-solid fa-plus"></i> New Workout
+            </a>
+            <button type="button" class="btn btn-secondary btn-pill" id="refresh-stats-btn" title="Refresh analytics data">
+                <i class="fa-solid fa-arrows-rotate"></i> Refresh
+            </button>
+        </div>
+    </div>
 
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-icon"><i class="fa-solid fa-dumbbell"></i></div>
-        <div class="stat-info">
-            <h3>Total Workouts</h3>
-            <p class="stat-value">{{ total_workouts }}</p>
+    <!-- Stat Metric Cards -->
+    <div class="stats-overview-grid">
+        <div class="card stat-summary-card">
+            <div class="stat-icon-wrapper stat-icon-emerald">
+                <i class="fa-solid fa-dumbbell"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">Total Workouts</span>
+                <span class="stat-val" id="total-workouts-val">{{ total_workouts }}</span>
+                <span class="stat-trend"><i class="fa-solid fa-arrow-trend-up"></i> Lifetime completed</span>
+            </div>
         </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon"><i class="fa-solid fa-list-check"></i></div>
-        <div class="stat-info">
-            <h3>Total Exercises</h3>
-            <p class="stat-value">{{ total_exercises }}</p>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon"><i class="fa-solid fa-calendar-week"></i></div>
-        <div class="stat-info">
-            <h3>This Week</h3>
-            <p class="stat-value">{{ weekly_workouts }}</p>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon"><i class="fa-solid fa-fire"></i></div>
-        <div class="stat-info">
-            <h3>Current Streak</h3>
-            <p class="stat-value">{{ streak_days }} Days</p>
-        </div>
-    </div>
-</div>
 
-<div class="charts-container">
-    <div class="card chart-card">
-        <h3>Weekly Activity</h3>
-        <canvas id="weeklyChart"></canvas>
-    </div>
-    <div class="card chart-card">
-        <h3>Exercise Distribution</h3>
-        <canvas id="exerciseChart"></canvas>
-    </div>
-</div>
+        <div class="card stat-summary-card">
+            <div class="stat-icon-wrapper stat-icon-sky">
+                <i class="fa-solid fa-layer-group"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">Exercises Mastered</span>
+                <span class="stat-val" id="total-exercises-val">{{ total_exercises }}</span>
+                <span class="stat-trend">Catalog movements</span>
+            </div>
+        </div>
 
-<div class="card recent-workouts">
-    <h3>Recent Workouts</h3>
-    <div class="table-responsive">
-        <table class="workout-table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Exercise</th>
-                    <th>Sets</th>
-                    <th>Reps</th>
-                    <th>Duration</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% if recent_workouts %}
-                    {% for workout in recent_workouts %}
+        <div class="card stat-summary-card">
+            <div class="stat-icon-wrapper stat-icon-violet">
+                <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">This Week</span>
+                <span class="stat-val" id="weekly-workouts-val">{{ weekly_workouts }}</span>
+                <span class="stat-trend">Active 7-day window</span>
+            </div>
+        </div>
+
+        <div class="card stat-summary-card">
+            <div class="stat-icon-wrapper stat-icon-amber">
+                <i class="fa-solid fa-fire"></i>
+            </div>
+            <div class="stat-info">
+                <span class="stat-title">Current Streak</span>
+                <span class="stat-val" id="streak-days-val">{{ streak_days }} <small>Days</small></span>
+                <span class="stat-trend">Consistency streak</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Container -->
+    <div class="charts-grid">
+        <div class="card chart-card">
+            <div class="chart-header">
+                <div>
+                    <h3 class="chart-title">Weekly Workout Activity</h3>
+                    <span class="chart-subtitle">Sessions logged per day</span>
+                </div>
+                <div class="chart-badge">Past 7 Days</div>
+            </div>
+            <div class="chart-body">
+                <canvas id="weeklyChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card chart-card">
+            <div class="chart-header">
+                <div>
+                    <h3 class="chart-title">Exercise Distribution</h3>
+                    <span class="chart-subtitle">Most frequently trained movements</span>
+                </div>
+            </div>
+            <div class="chart-body doughnut-chart-body">
+                <canvas id="exerciseChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Workouts Table -->
+    <div class="card recent-workouts-card">
+        <div class="table-card-header">
+            <div>
+                <h3>Recent Workout History</h3>
+                <p>Saved automatically to your local SQLite database</p>
+            </div>
+            <a href="/workout" class="btn btn-outline btn-pill btn-sm">
+                <i class="fa-solid fa-play"></i> Start Workout
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="workout-table">
+                <thead>
                     <tr>
-                        <td>{{ workout.date }}</td>
-                        <td><span class="badge badge-success">{{ workout.exercise }}</span></td>
-                        <td>{{ workout.sets }}</td>
-                        <td>{{ workout.reps }}</td>
-                        <td>{{ workout.duration }}</td>
+                        <th>Date & Time</th>
+                        <th>Exercise</th>
+                        <th>Sets</th>
+                        <th>Reps</th>
+                        <th>Duration</th>
+                        <th>Status</th>
                     </tr>
-                    {% endfor %}
-                {% else %}
-                    <tr>
-                        <td colspan="5" class="text-center py-4 text-secondary">
-                            No workout data yet. <a href="/workout" class="text-primary">Complete your first workout!</a>
-                        </td>
-                    </tr>
-                {% endif %}
-            </tbody>
-        </table>
+                </thead>
+                <tbody id="recent-workouts-body">
+                    {% if recent_workouts %}
+                        {% for workout in recent_workouts %}
+                        <tr>
+                            <td class="col-date"><i class="fa-regular fa-clock"></i> {{ workout.date }}</td>
+                            <td class="col-exercise">
+                                <span class="badge badge-success"><i class="fa-solid fa-dumbbell"></i> {{ workout.exercise }}</span>
+                            </td>
+                            <td>{{ workout.sets }}</td>
+                            <td class="text-emerald font-bold">{{ workout.reps }}</td>
+                            <td>{{ workout.duration }}</td>
+                            <td><span class="badge badge-info">Completed</span></td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr class="empty-state-row">
+                            <td colspan="6" class="empty-state-cell">
+                                <div class="empty-state-box">
+                                    <div class="empty-icon"><i class="fa-solid fa-dumbbell"></i></div>
+                                    <h4>No Workouts Logged Yet</h4>
+                                    <p>Your recorded reps and performance scores will appear here after you finish your first session.</p>
+                                    <a href="/workout" class="btn btn-primary btn-pill">
+                                        <i class="fa-solid fa-play"></i> Start First Workout
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script>
-    Chart.defaults.color = '#A0AABF';
-    Chart.defaults.borderColor = '#2A2E39';
-
-    // The backend in app.py passes `weekly_stats_data` and `exercise_distribution_data`
-    // wait, I see the original dashboard.html had hardcoded JS data or backend injected?
-    // Oh, the original dashboard.html had hardcoded JS data for charts. I will use the actual stats if available or the sample.
-    
-    const weeklyData = {
-        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
-        datasets: [{
-            label: 'Workout Minutes',
-            data: [30, 45, 0, 60, 20, 0, 45],
-            backgroundColor: 'rgba(57, 255, 20, 0.2)',
-            borderColor: '#39FF14',
-            borderWidth: 2,
-            borderRadius: 4
-        }]
-    };
-    
-    const exerciseData = {
-        labels: ['Squats', 'Push Ups', 'Hammer Curls'],
-        datasets: [{
-            data: [40, 35, 25],
-            backgroundColor: [
-                '#39FF14',
-                '#00E676',
-                '#1A1D24'
-            ],
-            borderWidth: 0
-        }]
-    };
-    
-    window.addEventListener('DOMContentLoaded', () => {
-        new Chart(document.getElementById('weeklyChart'), {
-            type: 'bar',
-            data: weeklyData,
-            options: {
-                responsive: true,
-                scales: {
-                    y: { beginAtZero: true, grid: { color: '#2A2E39' } },
-                    x: { grid: { display: false } }
-                },
-                plugins: { legend: { display: false } }
-            }
-        });
-        
-        new Chart(document.getElementById('exerciseChart'), {
-            type: 'doughnut',
-            data: exerciseData,
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: { position: 'bottom' }
-                },
-                cutout: '70%'
-            }
-        });
-    });
-</script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}
