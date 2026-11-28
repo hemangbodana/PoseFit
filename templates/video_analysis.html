@@ -11,7 +11,7 @@
             <i class="fa-solid fa-microchip"></i> KINEMATIC POSE ENGINE
         </div>
         <h1 class="page-title">Analyze Your Workout Video</h1>
-        <p class="page-subtitle">Upload pre-recorded exercise footage for frame-by-frame joint angle analysis, rep counting, and biomechanical form scoring.</p>
+        <p class="page-subtitle">Upload pre-recorded exercise footage for frame-by-frame joint angle tracking, rep counting, and biomechanical form scoring. Videos are processed in memory and discarded immediately.</p>
     </div>
 
     <!-- Upload and Analysis Card -->
@@ -113,10 +113,13 @@
         <div class="card result-card" id="result-container" style="display: none;">
             <div class="result-header">
                 <div>
-                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Analysis Complete</span>
-                    <h2 class="result-title" id="res-exercise-title">Bicep Curl Report</h2>
+                    <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Analysis Complete & Saved to DB</span>
+                    <h2 class="result-title" id="res-exercise-title">Biomechanical Report</h2>
                 </div>
                 <div class="result-header-actions">
+                    <a href="/dashboard" class="btn btn-outline btn-pill">
+                        <i class="fa-solid fa-chart-pie"></i> View in Dashboard
+                    </a>
                     <button id="reset-btn" class="btn btn-secondary btn-pill">
                         <i class="fa-solid fa-rotate-left"></i> Analyze Another
                     </button>
@@ -124,21 +127,7 @@
             </div>
 
             <div class="result-layout">
-                <!-- Video Section -->
-                <div class="result-video-col">
-                    <div class="video-player-frame">
-                        <video id="result-video" controls playsinline class="annotated-video">
-                            Your browser does not support HTML5 video streaming.
-                        </video>
-                    </div>
-                    <div class="video-toolbar">
-                        <a id="download-btn" href="#" class="btn btn-primary" download>
-                            <i class="fa-solid fa-download"></i> Download Annotated Video
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Metrics & AI Feedback Section -->
+                <!-- Metrics & AI Feedback Section (Clean single-column or 2-column KPI grid) -->
                 <div class="result-metrics-col">
                     <div class="kpi-grid">
                         <div class="kpi-card">
@@ -176,12 +165,18 @@
                             </div>
                             <div>
                                 <h4>AI Biomechanics Coach</h4>
-                                <span class="coach-tag">Kinematic Observation</span>
+                                <span class="coach-tag">Kinematic Feedback</span>
                             </div>
                         </div>
                         <div class="coach-body" id="res-feedback">
                             Waiting for analysis...
                         </div>
+                    </div>
+
+                    <!-- DB Confirmation Notice -->
+                    <div class="db-saved-notice">
+                        <i class="fa-solid fa-database"></i>
+                        <span>Workout data has been securely logged to your dashboard stats. Video file has been discarded to protect storage.</span>
                     </div>
                 </div>
             </div>

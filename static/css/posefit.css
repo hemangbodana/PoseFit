@@ -1,7 +1,7 @@
-/* ==========================================================================
+/* =========================================================================
    POSEFIT.CV DESIGN SYSTEM
    Modern, Glitch-Free, Cross-Platform AI Fitness Application
-   Theme Engine (Light / Dark) & Responsive Micro-Interactions
+   Theme Engine (Light / Dark) & Fully Mobile-Scalable
    ========================================================================== */
 
 :root {
@@ -104,6 +104,7 @@ body {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    overflow-x: hidden;
     transition: background-color var(--transition-base), color var(--transition-base);
 }
 
@@ -126,7 +127,7 @@ a {
     transition: color var(--transition-fast);
 }
 
-/* ==========================================================================
+/* =========================================================================
    NAVBAR & HEADER
    ========================================================================== */
 
@@ -149,6 +150,7 @@ a {
     justify-content: space-between;
     align-items: center;
     gap: 1.5rem;
+    position: relative;
 }
 
 .brand-logo {
@@ -160,6 +162,7 @@ a {
     color: var(--text-primary);
     letter-spacing: -0.03em;
     user-select: none;
+    white-space: nowrap;
 }
 
 .logo-badge {
@@ -174,6 +177,7 @@ a {
     font-size: 1.1rem;
     font-weight: 900;
     box-shadow: 0 4px 12px var(--primary-glow);
+    flex-shrink: 0;
 }
 
 .brand-ext {
@@ -195,6 +199,7 @@ a {
     border-radius: var(--radius-full);
     transition: all var(--transition-fast);
     position: relative;
+    white-space: nowrap;
 }
 
 .nav-links a:hover {
@@ -212,6 +217,7 @@ a {
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    flex-shrink: 0;
 }
 
 /* Theme Toggle Button */
@@ -228,6 +234,7 @@ a {
     cursor: pointer;
     font-size: 1.1rem;
     transition: all var(--transition-fast);
+    flex-shrink: 0;
 }
 
 .theme-toggle-btn:hover {
@@ -246,9 +253,10 @@ a {
     color: var(--text-primary);
     padding: 0.5rem;
     border-radius: var(--radius-sm);
+    flex-shrink: 0;
 }
 
-/* ==========================================================================
+/* =========================================================================
    BUTTONS & CONTROLS
    ========================================================================== */
 
@@ -267,6 +275,7 @@ a {
     text-align: center;
     white-space: nowrap;
     user-select: none;
+    max-width: 100%;
 }
 
 .btn:focus-visible {
@@ -327,6 +336,11 @@ a {
     border-radius: var(--radius-full);
 }
 
+.btn-sm {
+    padding: 0.4rem 0.85rem;
+    font-size: 0.85rem;
+}
+
 .btn:disabled {
     opacity: 0.55;
     cursor: not-allowed;
@@ -334,7 +348,7 @@ a {
     box-shadow: none !important;
 }
 
-/* ==========================================================================
+/* =========================================================================
    CARDS & CONTAINERS
    ========================================================================== */
 
@@ -363,7 +377,7 @@ a {
     box-shadow: var(--card-shadow-hover);
 }
 
-/* ==========================================================================
+/* =========================================================================
    FORMS & INPUTS
    ========================================================================== */
 
@@ -412,7 +426,7 @@ select.form-control {
     appearance: none;
 }
 
-/* ==========================================================================
+/* =========================================================================
    BADGES & PILLS
    ========================================================================== */
 
@@ -426,6 +440,7 @@ select.form-control {
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    white-space: nowrap;
 }
 
 .badge-success {
@@ -452,8 +467,8 @@ select.form-control {
     border: 1px solid rgba(59, 130, 246, 0.3);
 }
 
-/* ==========================================================================
-   MODERN TOAST NOTIFICATION SYSTEM (Replaces Native alert())
+/* =========================================================================
+   MODERN TOAST NOTIFICATION SYSTEM
    ========================================================================== */
 
 .toast-container {
@@ -563,7 +578,7 @@ select.form-control {
     }
 }
 
-/* ==========================================================================
+/* =========================================================================
    FOOTER
    ========================================================================== */
 
@@ -618,8 +633,8 @@ select.form-control {
     font-size: 0.88rem;
 }
 
-/* ==========================================================================
-   RESPONSIVE DESIGN
+/* =========================================================================
+   RESPONSIVE DESIGN (All Screen Sizes Down to 320px)
    ========================================================================== */
 
 @media (max-width: 868px) {
@@ -657,5 +672,51 @@ select.form-control {
     .footer-content {
         flex-direction: column;
         align-items: flex-start;
+        gap: 1.5rem;
+    }
+    
+    .footer-links {
+        gap: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .main-content {
+        padding: 1rem 0.75rem;
+    }
+
+    .nav-container {
+        padding: 0.75rem 1rem;
+    }
+
+    .brand-logo {
+        font-size: 1.15rem;
+    }
+
+    .logo-badge {
+        width: 28px;
+        height: 28px;
+        font-size: 0.95rem;
+    }
+
+    .card {
+        padding: 1.25rem 1rem;
+        border-radius: var(--radius-md);
+    }
+
+    .toast-container {
+        bottom: 1rem;
+        right: 1rem;
+        left: 1rem;
+        width: calc(100% - 2rem);
+    }
+
+    .footer {
+        padding: 2rem 1rem 1.25rem;
+    }
+
+    .footer-links {
+        flex-direction: column;
+        gap: 0.75rem;
     }
 }

@@ -1,8 +1,8 @@
 """
 Video Analysis API Routes
-Handles video file uploads, subprocess job tracking, and annotated video delivery.
-Supports HTTP 206 Partial Content byte-range streaming for seamless video seeking on iOS / Safari.
-Includes secure filename validation, TTL-based ephemeral storage cleanup, and robust error telemetry.
+Handles video file uploads, subprocess job tracking, and kinematic analysis.
+Processes workout videos, logs reps/duration/exercise to SQLite database,
+and securely discards temporary video files (no disk bloat).
 """
 
 import os
@@ -13,19 +13,18 @@ import json
 import logging
 import threading
 import subprocess
-import re
 import gc
 import cv2
-from flask import Blueprint, request, jsonify, send_file, Response
-from werkzeug.utils import secure_filename
+from flask import Blueprint, request, jsonify
 
 from config import Config
+from db.workout_logger import WorkoutLogger
 
 logger = logging.getLogger(__name__)
 video_bp = Blueprint("video", __name__)
 
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi", ".webm", ".mkv"}
-UPLOAD_TTL_SECONDS = 3600  # 1 hour retention for temporary video files
+UPLOAD_TTL_SECONDS = 1800  # 30 minutes retention for temporary files
 
 # In-memory dictionary tracking ongoing video jobs
 video_analyses = {}
@@ -57,7 +56,7 @@ def _get_python_executable() -> str:
 
 def cleanup_stale_uploads(ttl_seconds: int = UPLOAD_TTL_SECONDS):
     """
-    Remove uploaded and processed video files older than TTL to prevent disk bloat.
+    Remove temporary video and JSON files older than TTL to prevent disk bloat.
     """
     try:
         now = time.time()
@@ -72,7 +71,7 @@ def cleanup_stale_uploads(ttl_seconds: int = UPLOAD_TTL_SECONDS):
                 if file_age > ttl_seconds:
                     try:
                         os.remove(fpath)
-                        logger.info(f"Cleaned up stale upload file: {fname} (age: {file_age:.0f}s)")
+                        logger.info(f"Cleaned up stale file: {fname} (age: {file_age:.0f}s)")
                     except Exception as e:
                         logger.warning(f"Could not remove {fname}: {e}")
     except Exception as e:
@@ -80,7 +79,11 @@ def cleanup_stale_uploads(ttl_seconds: int = UPLOAD_TTL_SECONDS):
 
 
 def _process_video_subprocess(video_id: str):
-    """Executes offline analysis in an isolated subprocess with single-worker concurrency"""
+    """
+    Executes offline kinematic analysis in an isolated subprocess with single-worker concurrency.
+    Extracts reps, form score, and grade, logs the workout to the SQLite database,
+    and immediately discards the processed video and upload to avoid disk bloat.
+    """
     with video_processing_semaphore:
         logger.info(f"Starting offline video pipeline for {video_id}")
         analysis = video_analyses.get(video_id)
@@ -156,38 +159,51 @@ def _process_video_subprocess(video_id: str):
                     analysis["status"] = "error"
                     analysis["error"] = results.get("error", "Video processing failed")
                 else:
+                    reps_counted = results.get("reps", 0)
+                    form_score = results.get("form_score", 100)
+                    avg_score = results.get("avg_form_score", 100)
+                    grade = results.get("grade", "A")
+                    feedback = results.get("feedback", "")
+                    duration_sec = int(analysis.get("duration", 0))
+
                     analysis["status"] = "completed"
                     analysis["progress"] = 100
-                    analysis["reps"] = results.get("reps", 0)
-                    analysis["form_score"] = results.get("form_score", 100)
-                    analysis["avg_form_score"] = results.get("avg_form_score", 100)
-                    analysis["grade"] = results.get("grade", "A")
+                    analysis["reps"] = reps_counted
+                    analysis["form_score"] = form_score
+                    analysis["avg_form_score"] = avg_score
+                    analysis["grade"] = grade
                     analysis["state"] = results.get("state", "COMPLETED")
-                    analysis["feedback"] = results.get("feedback", "")
+                    analysis["feedback"] = feedback
 
-                    actual_output_video = results.get("output_video", output_video_path)
-                    if actual_output_video and os.path.exists(actual_output_video):
-                        analysis["processed_video"] = actual_output_video
-                    elif os.path.exists(output_video_path):
-                        analysis["processed_video"] = output_video_path
-                    else:
-                        analysis["processed_video"] = None
+                    # Log workout to SQLite database (persists even though video is discarded)
+                    try:
+                        logger_inst = WorkoutLogger()
+                        logged = logger_inst.log_workout(
+                            exercise_type=analysis["exercise_type"],
+                            sets=1,
+                            reps=reps_counted,
+                            duration_seconds=duration_sec
+                        )
+                        analysis["logged_workout_id"] = logged.get("id")
+                        logger.info(f"Logged video analysis workout to DB: id={logged.get('id')}, {analysis['exercise_type']} {reps_counted} reps, {duration_sec}s")
+                    except Exception as db_err:
+                        logger.error(f"Failed to log video workout to DB: {db_err}")
 
-                    logger.info(f"Video {video_id} completed: {analysis['reps']} reps")
+                    logger.info(f"Video {video_id} completed: {reps_counted} reps (video discarded per storage policy)")
             else:
                 err_detail = "".join(output_logs).strip() or f"Subprocess returned exit code {process.returncode}"
                 analysis["status"] = "error"
                 analysis["error"] = f"Pipeline error: {err_detail}"
                 logger.error(f"Subprocess failed for {video_id}: {err_detail}")
 
-            # Clean temporary input and metadata files
-            try:
-                if os.path.exists(output_json_path):
-                    os.remove(output_json_path)
-                if os.path.exists(analysis["filepath"]):
-                    os.remove(analysis["filepath"])
-            except Exception as e:
-                logger.warning(f"File cleanup warning: {e}")
+            # Discard all temporary video and JSON files (both input and generated output)
+            for path_to_clean in [output_json_path, output_video_path, analysis.get("filepath")]:
+                try:
+                    if path_to_clean and os.path.exists(path_to_clean):
+                        os.remove(path_to_clean)
+                        logger.debug(f"Removed temporary file: {path_to_clean}")
+                except Exception as e:
+                    logger.warning(f"File cleanup warning for {path_to_clean}: {e}")
 
         except Exception as e:
             logger.error(f"Error in video pipeline {video_id}: {e}")
@@ -248,11 +264,12 @@ def upload_video():
     filepath = os.path.join(Config.UPLOAD_FOLDER, filename)
     video_file.save(filepath)
 
+    duration = 0
     cap = cv2.VideoCapture(filepath)
     if cap.isOpened():
         fps = cap.get(cv2.CAP_PROP_FPS) or 30
         frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
-        duration = frame_count / fps
+        duration = frame_count / fps if fps > 0 else 0
         cap.release()
 
         if duration > Config.MAX_VIDEO_DURATION_SEC:
@@ -268,6 +285,7 @@ def upload_video():
         "progress": 0,
         "filepath": filepath,
         "exercise_type": exercise_type,
+        "duration": duration,
         "reps": 0,
         "form_score": 100,
         "avg_form_score": 100,
@@ -295,8 +313,6 @@ def get_video_status(video_id):
     if not analysis:
         return jsonify({"status": "not_found", "error": "Video ID not found"}), 404
 
-    has_processed_video = bool(analysis.get("processed_video") and os.path.exists(analysis.get("processed_video", "")))
-
     return jsonify({
         "status": analysis["status"],
         "error": analysis.get("error", ""),
@@ -307,56 +323,9 @@ def get_video_status(video_id):
         "grade": analysis["grade"],
         "state": analysis["state"],
         "feedback": analysis["feedback"],
-        "has_processed_video": has_processed_video,
-        "processed_video_url": f"/api/video/processed/{video_id}" if has_processed_video else None
+        "has_processed_video": False,
+        "logged_workout_id": analysis.get("logged_workout_id")
     })
-
-
-@video_bp.route("/api/video/processed/<video_id>", methods=["GET"])
-def get_processed_video(video_id):
-    """
-    Serve the final annotated video with HTTP 206 Partial Content byte-range support.
-    Ensures immediate, smooth video scrubbing on Safari / iOS and all modern browsers.
-    """
-    analysis = video_analyses.get(video_id)
-    if not analysis:
-        return jsonify({"error": "Video ID not found"}), 404
-
-    processed_video = analysis.get("processed_video")
-    if not processed_video or not os.path.exists(processed_video):
-        return jsonify({"error": "Processed video not ready"}), 404
-
-    if processed_video.endswith(".avi"):
-        mimetype = "video/x-msvideo"
-    elif processed_video.endswith(".webm"):
-        mimetype = "video/webm"
-    else:
-        mimetype = "video/mp4"
-
-    # Handle HTTP 206 Partial Content byte ranges
-    range_header = request.headers.get("Range", None)
-    if not range_header:
-        return send_file(processed_video, mimetype=mimetype, conditional=True)
-
-    file_size = os.path.getsize(processed_video)
-    range_match = re.search(r"bytes=(\d+)-(\d*)", range_header)
-    if not range_match:
-        return send_file(processed_video, mimetype=mimetype, conditional=True)
-
-    start = int(range_match.group(1))
-    end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
-    end = min(end, file_size - 1)
-    length = end - start + 1
-
-    with open(processed_video, "rb") as f:
-        f.seek(start)
-        data = f.read(length)
-
-    response = Response(data, 206, mimetype=mimetype, direct_passthrough=True)
-    response.headers.add("Content-Range", f"bytes {start}-{end}/{file_size}")
-    response.headers.add("Accept-Ranges", "bytes")
-    response.headers.add("Content-Length", str(length))
-    return response
 
 
 @video_bp.route("/api/video/analyze_frame", methods=["POST"])

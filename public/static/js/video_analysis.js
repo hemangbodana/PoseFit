@@ -30,7 +30,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Result Elements
     const resultContainer = document.getElementById('result-container');
-    const resultVideo = document.getElementById('result-video');
     const resExerciseTitle = document.getElementById('res-exercise-title');
     const resExercise = document.getElementById('res-exercise');
     const resReps = document.getElementById('res-reps');
@@ -39,7 +38,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const resGradeBadge = document.getElementById('res-grade-badge');
     const resGradeDesc = document.getElementById('res-grade-desc');
     const resFeedback = document.getElementById('res-feedback');
-    const downloadBtn = document.getElementById('download-btn');
     const resetBtn = document.getElementById('reset-btn');
 
     let exercisesData = {};
@@ -257,7 +255,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (data.status === 'completed') {
                         clearInterval(pollInterval);
                         stageRender.classList.add('completed');
-                        updateProgress(100, 'Kinematic analysis complete!', 3);
+                        updateProgress(100, 'Kinematic analysis complete! Saved to database.', 3);
                         setTimeout(() => showResults(data, videoId), 600);
                     }
                 })
@@ -303,20 +301,8 @@ document.addEventListener('DOMContentLoaded', function() {
         // AI Feedback
         resFeedback.textContent = data.feedback || 'Consistent range of motion detected across all counted repetitions.';
 
-        // Annotated Video
-        if (data.has_processed_video) {
-            resultVideo.src = `/api/video/processed/${videoId}`;
-            downloadBtn.href = `/api/video/processed/${videoId}`;
-            downloadBtn.setAttribute('download', `PoseFit_${exerciseTypeSelect.value}_analyzed.mp4`);
-            resultVideo.style.display = 'block';
-            downloadBtn.style.display = 'inline-flex';
-        } else {
-            resultVideo.style.display = 'none';
-            downloadBtn.style.display = 'none';
-        }
-
         if (window.showToast) {
-            window.showToast(`Analysis complete: ${data.reps || 0} reps counted!`, 'success', 'Done');
+            window.showToast(`Analysis complete: ${data.reps || 0} reps counted and saved to dashboard!`, 'success', 'Done');
         }
     }
 
@@ -335,9 +321,6 @@ document.addEventListener('DOMContentLoaded', function() {
         stageRender.className = 'stage-step';
         connector1.className = 'stage-connector';
         connector2.className = 'stage-connector';
-
-        resultVideo.pause();
-        resultVideo.src = '';
         
         document.getElementById('upload-panel').style.display = 'block';
         resultContainer.style.display = 'none';
